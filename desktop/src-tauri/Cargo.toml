@@ -1,0 +1,17 @@
+[package]
+name = "orbeats-local"
+version = "1.0.0"
+edition = "2021"
+[build-dependencies]
+tauri-build = "2"
+[dependencies]
+tauri = "2"
+tauri-plugin-dialog = "2"
+serde_json = "1"
+sha2 = "0.10"
+[features]
+custom-protocol = ["tauri/custom-protocol"]
+[profile.release]
+opt-level = 1
+codegen-units = 32
+strip = true

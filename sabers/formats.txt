@@ -1,0 +1,2 @@
+﻿Мечи .saber или .whacker, пресеты ReeSabers .reesaber или .json с Modules.
+Положи файлы в эту папку без внешнего ZIP. Запусти START.cmd.

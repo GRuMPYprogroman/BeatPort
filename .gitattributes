@@ -1,0 +1,6 @@
+/README.txt -text
+/START.cmd -text
+/install.py -text
+/transfer.py -text
+/orzip binary
+*.exe binary
