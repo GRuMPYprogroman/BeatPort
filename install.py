@@ -302,7 +302,7 @@ def connect(ip):
         raise
 
 def main():
-    print('OrBeats Local r2 | Карты и модели для OrBeats 0.24.0')
+    print('BeatPort | Карты и модели для OrBeats 0.24.0')
     print('Закрой Beat Saber и OrBeats Manager. Включи FTP в GoldHEN.')
     archives = [p for p in files_in('maps') if p.suffix.lower() == '.zip']
     candidates = scan_models()

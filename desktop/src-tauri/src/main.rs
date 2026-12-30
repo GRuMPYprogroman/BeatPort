@@ -1,4 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod catalog;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::{
@@ -274,8 +275,17 @@ fn main() {
             }
         })
         .invoke_handler(tauri::generate_handler![
-            settings, save_ip, inspect, transfer, cancel, ping, scan
+            settings,
+            save_ip,
+            inspect,
+            transfer,
+            cancel,
+            ping,
+            scan,
+            catalog::catalog,
+            catalog::acquire,
+            catalog::vroid
         ])
         .run(tauri::generate_context!())
-        .expect("OrBeats Local");
+        .expect("BeatPort");
 }

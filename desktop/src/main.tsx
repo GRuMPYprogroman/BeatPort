@@ -6,6 +6,7 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open } from "@tauri-apps/plugin-dialog";
 import {
   ArrowUpFromLine,
+  LayoutGrid,
   History,
   CircleHelp,
   Gamepad2,
@@ -38,6 +39,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from "./components/ui/dialog";
+import { Catalog } from "./Catalog";
 import { Artwork } from "./Artwork";
 import logo from "./logo.svg";
 import "@fontsource-variable/manrope";
@@ -116,6 +118,8 @@ function App() {
     [ready, setReady] = useState(false);
   const [history, setHistory] = useState<Receipt[]>([]),
     [queue, setQueue] = useState<Item[]>([]);
+  const [browse, setBrowse] = useState(false);
+  const [visited, setVisited] = useState(false);
   const [past, setPast] = useState(false),
     [search, setSearch] = useState("");
   const [drag, setDrag] = useState(false),
@@ -141,10 +145,13 @@ function App() {
     (f.name + " " + f.ip).toLowerCase().includes(search.toLowerCase()),
   );
   const fail = (e: unknown) => warn(String(e));
-  async function add(paths: string[]) {
+  async function add(paths: string[], stay = false) {
     if (!paths.length) return;
     setReading((n) => n + 1);
-    setPast(false);
+    if (!stay) {
+      setPast(false);
+      setBrowse(false);
+    }
     warn("");
     try {
       const files = await invoke<(FileInfo & { error?: string })[]>("inspect", {
@@ -177,6 +184,7 @@ function App() {
             next.push(item);
         return next;
       });
+      return incoming[0];
     } catch (e) {
       fail(e);
     } finally {
@@ -193,6 +201,12 @@ function App() {
       })
       .catch(fail);
     const listeners = [
+      listen<string>("vroid-file", (e) => void add([e.payload])),
+      listen("vroid-error", () =>
+        warn(
+          "Не удалось загрузить VRM. Проверьте формат и повторите загрузку.",
+        ),
+      ),
       listen<Meter>("meter", (e) => setMeter(e.payload)),
       listen("busy", () =>
         warn("Дождитесь окончания передачи или отмените её."),
@@ -244,7 +258,7 @@ function App() {
     try {
       const paths = await open({
         multiple: true,
-        filters: [{ name: "OrBeats", extensions: formats }],
+        filters: [{ name: "Файлы для BeatPort", extensions: formats }],
       });
       if (paths) await add(paths);
     } catch (e) {
@@ -316,21 +330,38 @@ function App() {
       <header>
         <div className="wrap row">
           <div className="brand">
-            <img src={logo} />
-            OrBeats <span>Local</span>
+            <img src={logo} alt="" />
+            <div>Beat<span>Port</span></div>
           </div>
           <nav>
             {[false, true].map((h, i) => (
               <Button
                 key={i}
                 variant="ghost"
-                aria-pressed={past === h}
-                onClick={() => setPast(h)}
+                aria-pressed={!browse && past === h}
+                onClick={() => {
+                  setBrowse(false);
+                  setPast(h);
+                  window.scrollTo(0, 0);
+                }}
               >
                 {h ? <History /> : <ArrowUpFromLine />}
                 {h ? "История" : "Передача"}
+                {!h && pending.length > 0 && <span>{pending.length}</span>}
               </Button>
             ))}
+            <Button
+              variant="ghost"
+              aria-pressed={browse}
+              onClick={() => {
+                setVisited(true);
+                setBrowse(true);
+                window.scrollTo(0, 0);
+              }}
+            >
+              <LayoutGrid />
+              Каталог
+            </Button>
           </nav>
           <Button
             variant="ghost"
@@ -352,7 +383,22 @@ function App() {
             </Button>
           </div>
         )}
-        {past ? (
+        {visited && (
+          <div hidden={!browse}>
+            <Catalog
+              ip={ip}
+              history={history}
+              pending={pending}
+              add={async (path) => (await add([path], true))?.hash}
+              go={() => {
+                setBrowse(false);
+                setPast(false);
+                window.scrollTo(0, 0);
+              }}
+            />
+          </div>
+        )}
+        {browse ? null : past ? (
           <>
             <div className="row heading">
               <h2>
@@ -559,7 +605,7 @@ function App() {
           </>
         )}
       </main>
-      {!past && (
+      {!past && !browse && (
         <footer>
           <div className="wrap row">
             <Files />К отправке <strong>{pending.length}</strong>

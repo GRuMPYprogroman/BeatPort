@@ -4,3 +4,4 @@
 /transfer.py -text
 /orzip binary
 *.exe binary
+/SHA256SUMS text eol=lf
