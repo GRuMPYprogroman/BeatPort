@@ -86,6 +86,15 @@ static MapSource normalizeV4(MapSource in) {
     onlyFields(audio, {"songFilename", "songDuration", "audioDataFilename", "bpm", "lufs", "previewStartTime", "previewDuration"}, "V4 audio metadata");
     double lufs = finite(audio.get("lufs", Value(-14)), "V4 LUFS", -100, 100), bpm = finite(audio.at("bpm"), "V4 base BPM", 1, 1000);
     Value audioData = *in.chart(audio.at("audioDataFilename"));
+    if (Value* regions = audioData.find("bpmData"); regions && regions->array()) {
+        auto& rows = regions->items();
+        for (size_t i = 1; i < rows.size(); ++i) {
+            const Value& end = rows[i - 1].get("ei", NOTHING);
+            const Value& start = rows[i].get("si", NOTHING);
+            if (end.integer() && start.integer() && end.num() >= 0 && end.num() < 192000 * 600 && start.num() == end.num() + 1)
+                rows[i - 1].set("ei", start);
+        }
+    }
     double maxBeat = checkAudioData(audioData);
     Value events = tempoEventsV4(audioData);
     const Array& diffs = info.at("difficultyBeatmaps").items();

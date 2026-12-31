@@ -63,8 +63,14 @@ void checkBookmarks(const Value& value, bool legacy) {
     if (!value.array() || value.items().size() > 10000) throw Refuse("invalid editor bookmark list");
     const char *beat = legacy ? "_time" : "b", *name = legacy ? "_name" : "n", *color = legacy ? "_color" : "c";
     for (const Value& marker : value.items()) {
-        if (!marker.object() || !marker.has(beat) || !marker.has(name) || !unknownFields(marker, {beat, name, color}).empty())
+        if (!marker.object() || !marker.has(beat) || !marker.has(name) || !unknownFields(marker, {beat, name, color, "__meta"}).empty())
             throw Refuse("unsupported editor bookmark fields");
+        if (const Value* meta = marker.find("__meta")) {
+            const Value& colors = meta->get("color", NOTHING);
+            if (!legacy || !meta->object() || !unknownFields(*meta, {"color"}).empty() || !colors.object() ||
+                !unknownFields(colors, {"background", "text"}).empty() || !colors.get("background").text() || !colors.get("text").text())
+                throw Refuse("unsupported editor bookmark fields");
+        }
         const Value& at = marker.at(beat);
         if (!at.finite() || std::fabs(at.num()) > 1000000) throw Refuse("invalid editor bookmark beat");
         if (!marker.at(name).text() || codepoints(marker.at(name).str()) > 1000) throw Refuse("invalid editor bookmark name");
@@ -129,7 +135,7 @@ Value v2ToV3(const Value& data, bool allowRotations, const Value& baseBpm, int* 
                                                "_waypoints", "_sliders", "_specialEventsKeywordFilters"});
     if (!unknown.empty()) throw Refuse("unsupported V2 fields: " + unknown);
 
-    Array notes, bombs, walls, events, rotations, boosts;
+    Array notes, bombs, walls, events, rotations, boosts, tempos;
     for (const Value& n : listOf(data, "_notes")) {
         const Value& type = n.get("_type", NOTHING);
         if (!unknownFields(n, {"_time", "_lineIndex", "_lineLayer", "_type", "_cutDirection"}).empty() || !(type.is(0) || type.is(1) || type.is(3)))
@@ -166,6 +172,8 @@ Value v2ToV3(const Value& data, bool allowRotations, const Value& baseBpm, int* 
             if (const Value* f = e.find("_floatValue"))
                 if (!f->finite()) throw Refuse("invalid V2 rotation float");
             rotations.push_back(Object{{"b", e.at("_time")}, {"e", t - 14}, {"r", ANGLES[value.whole()]}});
+        } else if (t == 100) {
+            tempos.push_back(Object{{"b", e.at("_time")}, {"m", e.at("_floatValue")}});
         } else if (t < 0 || t > 13) {
             throw Refuse("unsupported V2 event/rotation/mod data");
         } else if (t == 5) {  // Format 3 keeps colour switches in their own list.
@@ -178,6 +186,7 @@ Value v2ToV3(const Value& data, bool allowRotations, const Value& baseBpm, int* 
     if (placeholders) *placeholders = ignored;
     Value out(Object{{"version", "3.3.0"}, {"colorNotes", std::move(notes)}, {"bombNotes", std::move(bombs)},
                      {"obstacles", std::move(walls)}, {"basicBeatmapEvents", std::move(events)}});
+    if (!tempos.empty()) out.set("bpmEvents", std::move(tempos));
     if (!rotations.empty()) out.set("rotationEvents", std::move(rotations));
     if (!boosts.empty()) out.set("colorBoostBeatmapEvents", std::move(boosts));
     return out;
@@ -564,7 +573,7 @@ bool checkLightsV4(const Value& data, double maxBeat) {
     Rows moving = box;
     moving.insert(moving.end(), {{"a", 0, 2, true}, {"f", 0, 1, true}});
     const std::pair<const char*, Rows> fields[] = {
-        {"basicEventsData", {{"t", 0, 19, true}, {"i", -100000, 100000, true}, {"f", -100000, 100000, false}}},
+        {"basicEventsData", {{"t", 0, 40, true}, {"i", -100000, 100000, true}, {"f", -100000, 100000, false}}},
         {"colorBoostEventsData", {{"b", 0, 1, true}}},
         {"indexFilters", FILTER_FIELDS},
         {"lightColorEvents", {on, ease, {"c", -1, 2, true}, {"b", 0, 100, false}, {"f", 0, 10000, true}, {"sb", 0, 100, false}, {"sf", 0, 10000, true}}},
@@ -583,13 +592,16 @@ bool checkLightsV4(const Value& data, double maxBeat) {
                       "basicEventTypesWithKeywords", "useNormalEventsAsCompatibleEvents"}, "native V4 lightshow");
     if (!data.get("version", NOTHING).is("4.0.0") || !data.get("useNormalEventsAsCompatibleEvents", FALSE).boolean())
         throw Refuse("invalid native V4 lightshow version/compatibility");
-    if (!noKeywords(data)) throw Refuse("native V4 light keywords need separate support");
+    const bool queenLights = data.get("basicEventTypesWithKeywords", NOTHING) ==
+                             Object{{"d", Array{Object{{"k", "Queen"}, {"e", Array{40}}}}}};
+    if (!queenLights && !noKeywords(data)) throw Refuse("native V4 light keywords need separate support");
     size_t total = 0;
     for (auto& [name, schema] : fields) {
         std::string key = name;
         for (const Value& row : boundedRows(data.get(key, EMPTY_LIST), key)) {
             checkRecord(row, schema, key);
-            if (key == "basicEventsData" && !isLightType(row.get("t"))) throw Refuse("invalid native V4 basicEventsData.t");
+            if (key == "basicEventsData" && !isLightType(row.get("t")) && !(queenLights && row.get("t").is(40)))
+                throw Refuse("invalid native V4 basicEventsData.t");
         }
         total += data.count(key);
     }
@@ -783,7 +795,10 @@ NativeChart v3ToV4(const Value& data, const Value& audioData, double njs) {
                 if (kind == 1) onlyFields(box, {"f", "w", "d", "t", "b", "i", "r", "e"}, "native V4 V3 box");
                 else if (kind == 4) onlyFields(box, {"f", "w", "d", "s", "t", "b", "i", "l"}, "native V4 V3 box");
                 else onlyFields(box, {"f", "w", "d", "s", "t", "b", "i", "a", "r", "l"}, "native V4 V3 box");
-                int64_t filter = append(light, "indexFilters", box.get("f", EMPTY_OBJECT));
+                Value indexFilter = box.get("f", EMPTY_OBJECT);
+                if (Value* limit = indexFilter.find("l"); limit && limit->finite() && limit->num() > 1)
+                    *limit = 1.0;
+                int64_t filter = append(light, "indexFilters", std::move(indexFilter));
                 Value row = picked(box, {"w", "d", "t", "b"});
                 row.set("s", box.get(kind == 1 ? "r" : "s"));
                 row.set("e", box.get("i"));
