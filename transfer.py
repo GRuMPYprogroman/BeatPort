@@ -189,11 +189,11 @@ def run(ip, source, digest, repeat):
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")
     if sys.argv[1:] == ["--cli"]:
         core.main()
         sys.exit()
-    sys.stdout.reconfigure(encoding="utf-8")
-    sys.stderr.reconfigure(encoding="utf-8")
     threading.Thread(target=watch_parent, daemon=True).start()
     try:
         with contextlib.redirect_stdout(sys.stderr):

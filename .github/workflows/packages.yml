@@ -21,13 +21,13 @@ jobs:
             bundles: nsis
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
       - if: runner.os == 'Linux'
@@ -46,14 +46,14 @@ jobs:
       - run: python scripts/smoke.py
       - run: npm ci
         working-directory: desktop
-      - uses: actions/cache@v4
+      - uses: actions/cache@v5
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
             desktop/src-tauri/target
           key: ${{ matrix.os }}-rust-${{ hashFiles('desktop/src-tauri/Cargo.lock') }}
-      - run: cargo test --locked --manifest-path desktop/src-tauri/Cargo.toml
+      - run: cargo test --release --features custom-protocol --locked --manifest-path desktop/src-tauri/Cargo.toml
       - run: npm run tauri build -- --bundles ${{ matrix.bundles }}
         working-directory: desktop
         env:
@@ -85,7 +85,7 @@ jobs:
           chmod +x dist/*.AppImage
           dist/*.AppImage --appimage-extract >/dev/null
           python scripts/smoke.py squashfs-root/usr/lib/*/runtime/beatport-worker
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: beatport-${{ matrix.os }}
           path: dist/*
