@@ -1,5 +1,22 @@
 # Building BeatPort
 
+## Publish and update local builds
+
+Close BeatPort, commit the changes you want to ship on `main`, and run this from the repository root with Python 3.11+, Git and an authenticated GitHub CLI with write access.
+
+~~~powershell
+python scripts/release.py
+~~~
+
+The script increments the patch version, commits the version files and pushes `main` and `native-release` together. It waits for the four GitHub Actions jobs, verifies all eight packages and their SHA-256 digests, then publishes the draft as Latest. It copies the downloads to `dist` and installs the Windows executable and worker from the same Portable ZIP into `desktop/src-tauri/target/release`. Older versioned downloads remain in `dist`.
+
+Run the same command again after a network interruption. It reuses the version commit and skips matching draft assets. If the current commit is already published, it only refreshes local files.
+
+- `python scripts/release.py --dry-run` previews the plan without writing files or publishing.
+- `python scripts/release.py --sync` installs the latest published packages without committing or pushing. This replaces local builds even if your checkout has newer changes.
+
+## Manual builds
+
 Build on the target OS and architecture. Use Node.js 24, Python 3.12 in a virtual environment and current stable Rust (1.89 or newer). See the [package workflow](../.github/workflows/packages.yml) for exact commands.
 
 - Windows x64 needs Visual Studio C++ Build Tools, the Windows SDK, WebView2 and the matching Visual Studio LLVM bin directory on PATH.
