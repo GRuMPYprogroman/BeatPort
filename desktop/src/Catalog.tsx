@@ -1,5 +1,5 @@
 import { useLocale } from "./locale";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import {
   Music2,
@@ -48,6 +48,7 @@ type Asset = {
   duration: number;
 };
 type Feed = { items: Asset[]; pages: number; partial?: boolean };
+type DisplayedFeed = Feed & { query: string; page: number };
 type Saved = Record<string, { path: string; hash: string; asset: Asset }>;
 type Props = {
   ip: string;
@@ -98,7 +99,7 @@ export function Catalog({ ip, history, pending, go, add }: Props) {
     [sort, order] = useState("Latest"),
     [ranked, rank] = useState(""),
     [status, filter] = useState("");
-  const [feed, show] = useState<Feed>(),
+  const [feed, show] = useState<DisplayedFeed>(),
     [failure, fail] = useState(false),
     [version, retry] = useState(0);
   const [saved, save] = useState(readSaved),
@@ -125,8 +126,8 @@ export function Catalog({ ip, history, pending, go, add }: Props) {
   const local = mods || library;
   const remoteQuery = local ? "" : query.trim(),
     collectMaps = maps && !!remoteQuery,
-    paginateHere = local || collectMaps,
-    remotePage = paginateHere ? 1 : page,
+    paginateHere = local || (maps && !!feed?.query),
+    remotePage = local || collectMaps || remoteQuery !== feed?.query ? 1 : page,
     remoteSort = maps ? sort : "Latest";
   useEffect(() => {
     if (local || vrm) {
@@ -137,18 +138,25 @@ export function Catalog({ ip, history, pending, go, add }: Props) {
     return () => clearTimeout(timer);
   }, [remoteQuery, local, vrm]);
   const searching = !local && remoteQuery !== settledQuery;
+  const hasVisibleMaps = useEffectEvent((matches: Map<string, Asset>) => {
+    if (status !== "new") return matches.size > 0;
+    return [...matches.keys()].some((id) => !saved[id]);
+  });
+  useEffect(() => {
+    show(undefined);
+  }, [source, library]);
   useEffect(() => {
     let alive = true;
     fail(false);
-    show(undefined);
     if (vrm || library || searching) return;
     if (mods && cache.current) {
-      show(cache.current);
+      show({ ...cache.current, query: "", page: 1 });
       return;
     }
     const timer = setTimeout(async () => {
       const { q, words } = mapSearch(collectMaps ? remoteQuery : "");
       const matches = new Map<string, Asset>();
+      let firstResult = true;
       try {
         for (let batch = remotePage; alive; batch++) {
           const data = await invoke<Feed>("catalog", {
@@ -161,7 +169,8 @@ export function Catalog({ ip, history, pending, go, add }: Props) {
           if (!alive) return;
           if (mods) cache.current = data;
           if (!collectMaps) {
-            show(data);
+            if (!mods) turn(remotePage);
+            show({ ...data, query: remoteQuery, page: remotePage });
             return;
           }
           for (const item of data.items) {
@@ -176,7 +185,18 @@ export function Catalog({ ip, history, pending, go, add }: Props) {
               matches.set(item.id, item);
           }
           const partial = batch < data.pages;
-          show({ items: [...matches.values()], pages: data.pages, partial });
+          if (partial && firstResult && !hasVisibleMaps(matches)) continue;
+          if (firstResult) {
+            turn(1);
+            firstResult = false;
+          }
+          show({
+            items: [...matches.values()],
+            pages: data.pages,
+            partial,
+            query: remoteQuery,
+            page: 1,
+          });
           if (!partial) return;
         }
       } catch {
@@ -214,7 +234,7 @@ export function Catalog({ ip, history, pending, go, add }: Props) {
         ? "saved"
         : "new";
   };
-  const results = library
+  const results: Feed | undefined = library
     ? {
         items: Object.values(saved)
           .map((f) => f.asset)
@@ -240,7 +260,7 @@ export function Catalog({ ip, history, pending, go, add }: Props) {
     1,
     paginateHere ? Math.ceil(found.length / count) : feed?.pages || 1,
   );
-  const current = Math.min(page, pages);
+  const current = Math.min(paginateHere ? page : (feed?.page ?? 1), pages);
   const items = paginateHere
     ? found.slice((current - 1) * count, current * count)
     : found;
@@ -378,7 +398,7 @@ export function Catalog({ ip, history, pending, go, add }: Props) {
                 value={query}
                 onChange={(e) => {
                   search(e.target.value);
-                  turn(1);
+                  if (local) turn(1);
                 }}
               />
             </label>
