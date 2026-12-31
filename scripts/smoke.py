@@ -1,3 +1,6 @@
+import hashlib
+import shutil
+import sys
 import json
 import os
 import subprocess
@@ -5,6 +8,8 @@ import tempfile
 from pathlib import Path
 
 worker = Path("desktop/src-tauri/runtime/beatport-worker" + (".exe" if os.name == "nt" else "")).resolve()
+if len(sys.argv) > 1:
+    worker = Path(sys.argv[1]).resolve(strict=True)
 with tempfile.TemporaryDirectory() as tmp:
     base = Path(tmp)
     sample = base / "тест карты.zip"
@@ -17,3 +22,11 @@ with tempfile.TemporaryDirectory() as tmp:
     sample.rename(base / "maps" / sample.name)
     result = subprocess.run([worker, "--cli"], cwd=base, input=b"\n", capture_output=True, timeout=30)
     assert result.returncode and b"zip" in result.stderr.lower(), result
+    shutil.copyfile("scripts/silent.zip", base / "maps" / sample.name)
+    result = subprocess.run([worker, "--cli"], cwd=base, input=b"\n", capture_output=True, timeout=30)
+    assert result.returncode == 0, result
+    files = sorted(f for f in (base / "local").rglob("*") if f.is_file())
+    assert len(files) == 6, files
+    hashes = {f.name: hashlib.sha256(f.read_bytes()).hexdigest() for f in files}
+    print(worker, hashes)
+    assert hashes == json.loads(Path("scripts/silent.json").read_text()), hashes

@@ -36,16 +36,55 @@ jobs:
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libssl-dev libfuse2t64
       - run: rustup update stable --no-self-update
       - run: python -m pip install pyinstaller==6.22.3
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $bin = "C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\Llvm\x64\bin"
+          if (!(Test-Path "$bin\clang++.exe")) { throw "Missing Visual Studio LLVM" }
+          $bin >> $env:GITHUB_PATH
       - run: python scripts/build.py
       - run: python scripts/smoke.py
       - run: npm ci
         working-directory: desktop
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            desktop/src-tauri/target
+          key: ${{ matrix.os }}-rust-${{ hashFiles('desktop/src-tauri/Cargo.lock') }}
       - run: cargo test --locked --manifest-path desktop/src-tauri/Cargo.toml
       - run: npm run tauri build -- --bundles ${{ matrix.bundles }}
         working-directory: desktop
         env:
           NO_STRIP: 'true'
+          APPLE_SIGNING_IDENTITY: '-'
       - run: python scripts/package.py
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $installer = Get-Item dist/*Setup.exe
+          $dest = "$env:RUNNER_TEMP\BeatPort"
+          $p = Start-Process -FilePath $installer.FullName -ArgumentList "/S /NS /D=$dest" -Wait -PassThru -WindowStyle Hidden
+          if ($p.ExitCode -ne 0) { throw "Installer failed" }
+          python scripts/smoke.py "$dest\runtime\beatport-worker.exe"
+          if ($LASTEXITCODE) { exit 1 }
+          Expand-Archive -Path (Get-Item dist/*Portable.zip).FullName -DestinationPath build/unpacked
+          python scripts/smoke.py build/unpacked/runtime/beatport-worker.exe
+      - if: runner.os == 'macOS'
+        run: |
+          ditto -x -k dist/*.zip build/unpacked
+          python scripts/smoke.py build/unpacked/BeatPort.app/Contents/Resources/runtime/beatport-worker
+          hdiutil attach dist/*.dmg -mountpoint "$RUNNER_TEMP/mounted" -nobrowse
+          python scripts/smoke.py "$RUNNER_TEMP/mounted/BeatPort.app/Contents/Resources/runtime/beatport-worker"
+          hdiutil detach "$RUNNER_TEMP/mounted"
+      - if: runner.os == 'Linux'
+        run: |
+          dpkg-deb -x dist/*.deb build/unpacked
+          python scripts/smoke.py build/unpacked/usr/lib/*/runtime/beatport-worker
+          chmod +x dist/*.AppImage
+          dist/*.AppImage --appimage-extract >/dev/null
+          python scripts/smoke.py squashfs-root/usr/lib/*/runtime/beatport-worker
       - uses: actions/upload-artifact@v4
         with:
           name: beatport-${{ matrix.os }}

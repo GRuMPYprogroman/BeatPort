@@ -1,10 +1,10 @@
-BeatPort for Windows
-====================
+BeatPort 1.1 • Windows, Linux and macOS
+========================================
 
-Extract the whole package to a writable folder. Keep BeatPort.exe, transfer.py,
-install.py and orzip together. The target setup is Windows 11 x64 with WebView2
-and WSL 2 running Ubuntu 24.04 x86-64 under the name Ubuntu. Ubuntu needs
-Python 3, wslpath and libcrypto.so.3. See README.md for setup and screenshots.
+Get the installer or portable package for your platform from
+https://github.com/GRuMPYprogroman/BeatPort/releases/latest
+Extract the complete portable ZIP before launching. The transfer worker
+includes Python and the native converter. Windows requires WebView2.
 
 Use Beat Saber CUSA12878 02.04 with OrBeats 0.24.0. Install SongCore for maps,
 and Custom Models and Mod Settings for models. Back up /data/orbeats/songs
@@ -15,7 +15,7 @@ Desktop quick start
 
 1. Close Beat Saber and OrBeats Manager. Enable FTP Server in GoldHEN.
    Keep the game and manager closed and run one import at a time.
-2. Open BeatPort.exe. Select the UK flag beside the question mark for English.
+2. Open BeatPort. Select the UK flag beside the question mark for English.
    Select the Russian flag to switch back. The app remembers your choice.
 3. Choose Find PS4 or enter the console's local IPv4 without a port. Verify it
    under Settings > Network > View Connection Status on PS4. Discovery checks
@@ -34,16 +34,14 @@ History records successful transfers by IP and file hash. Installed reflects
 that record, even if a file was later deleted or a model was never converted.
 Add to queue reads the original file again. A repeat transfer checks existing
 content before replacing it. Different content stops the repeat transfer.
-The last IP and history are in %APPDATA%\local.orbeats.desktop. WebView2
+See README.md for storage locations. The system webview
 stores language preferences and associations between catalog items and files.
 
 Command-line mode and offline trial
 -----------------------------------
 
-START.cmd uses Russian prompts. Run wsl -l -v to check your distribution name.
-For a distribution named Ubuntu-24.04, edit -d Ubuntu in START.cmd to read
--d Ubuntu-24.04. This affects the launcher only. Inside Ubuntu, you can also
-run python3 -I -X utf8 ./install.py from the package directory.
+Windows portable includes START.cmd with Russian prompts. The command-line
+tool works from the extracted folder. The GUI uses the data subfolder.
 
 Put files directly in the corresponding folders. Subfolders are skipped.
 

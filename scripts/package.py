@@ -24,7 +24,7 @@ if sys.platform == "win32":
         z.write(release / "beatport.exe", "BeatPort.exe")
         z.write(tauri / "runtime/beatport-worker.exe", "runtime/beatport-worker.exe")
         z.writestr("portable.txt", "Keep this file beside BeatPort.exe to use the data folder.")
-        for path in ["START.cmd", "README.txt", "src/LICENSE", "src/SOURCE_ORIGIN.md", "desktop/shadcn-LICENSE.md"]:
+        for path in ["START.cmd", "README.txt", "README.md", "src/LICENSE", "src/SOURCE_ORIGIN.md", "desktop/shadcn-LICENSE.md"]:
             z.write(path)
         for directory in ["maps", "sabers", "characters", "stages", "notes"]:
             z.mkdir(directory)
