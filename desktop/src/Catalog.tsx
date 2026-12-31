@@ -58,7 +58,7 @@ type Props = {
   add: (path: string) => Promise<string | undefined>;
 };
 const storage = "catalog-downloads";
-const searchDelay = 600;
+const searchDelay = 350;
 
 function mapSearch(query: string) {
   const phrase = query.replace(/\s+/g, " ");
