@@ -41,8 +41,8 @@ export function useLocale() {
 }
 export function LanguageSwitch() {
   const { language, switchTo } = useContext(Locale);
-  const english = language === "ru";
-  const label = english ? "Switch to English" : "Переключить на русский";
+  const nextLanguage = language === "ru" ? "en" : "ru";
+  const label = nextLanguage === "en" ? "Switch to English" : "Переключить на русский";
   return (
     <Button
       size="icon"
@@ -50,8 +50,8 @@ export function LanguageSwitch() {
       className="-mr-4"
       title={label}
       aria-label={label}
-      lang={english ? "en" : "ru"}
-      onClick={() => switchTo(english ? "en" : "ru")}
+      lang={nextLanguage}
+      onClick={() => switchTo(nextLanguage)}
     >
       <svg
         aria-hidden="true"
@@ -60,7 +60,7 @@ export function LanguageSwitch() {
         height="16"
         viewBox="0 0 36 24"
       >
-        {english ? (
+        {language === "en" ? (
           <>
             <path fill="#123577" d="M0 0h36v24H0z" />
             <path stroke="white" strokeWidth="5" d="M0 0l36 24M36 0L0 24" />
