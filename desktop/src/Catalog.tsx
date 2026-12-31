@@ -100,6 +100,7 @@ export function Catalog({ ip, history, pending, go, add }: Props) {
     [ranked, rank] = useState(""),
     [status, filter] = useState("");
   const [feed, show] = useState<DisplayedFeed>(),
+    [fetching, setFetching] = useState(false),
     [failure, fail] = useState(false),
     [version, retry] = useState(0);
   const [saved, save] = useState(readSaved),
@@ -157,6 +158,7 @@ export function Catalog({ ip, history, pending, go, add }: Props) {
       const { q, words } = mapSearch(collectMaps ? remoteQuery : "");
       const matches = new Map<string, Asset>();
       let firstResult = true;
+      setFetching(true);
       try {
         for (let batch = remotePage; alive; batch++) {
           const data = await invoke<Feed>("catalog", {
@@ -201,10 +203,13 @@ export function Catalog({ ip, history, pending, go, add }: Props) {
         }
       } catch {
         if (alive) fail(true);
+      } finally {
+        if (alive) setFetching(false);
       }
     }, 0);
     return () => {
       alive = false;
+      setFetching(false);
       clearTimeout(timer);
     };
   }, [
@@ -220,6 +225,7 @@ export function Catalog({ ip, history, pending, go, add }: Props) {
   ]);
   const refresh = () => {
     cache.current = undefined;
+    setSettledQuery(remoteQuery);
     retry((n) => n + 1);
   };
   const installed = new Set(
@@ -392,8 +398,13 @@ export function Catalog({ ip, history, pending, go, add }: Props) {
         <>
           <div className="row tools">
             <label>
-              <Search />
+              {fetching ? (
+                <LoaderCircle className="animate-spin" />
+              ) : (
+                <Search />
+              )}
               <Input
+                aria-busy={fetching}
                 placeholder={maps ? t.searchMap : t.searchCatalog}
                 value={query}
                 onChange={(e) => {
@@ -454,6 +465,7 @@ export function Catalog({ ip, history, pending, go, add }: Props) {
             <Button
               variant="secondary"
               size="icon"
+              className="active:translate-y-[2px] active:duration-0"
               title={t.refresh}
               onClick={refresh}
             >
