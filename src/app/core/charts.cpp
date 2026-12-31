@@ -84,12 +84,12 @@ void checkBookmarks(const Value& value, bool legacy) {
 static void checkGridMarkers(const Value& value) {
     if (!value.array()) throw Refuse("invalid V2 editor BPM marker list");
     for (const Value& marker : value.items()) {
-        if (!marker.object() || !marker.has("_time") || !marker.has("_BPM") ||
-            !unknownFields(marker, {"_time", "_BPM", "_beatsPerBar", "_metronomeOffset"}).empty())
+        if (!marker.object() || !marker.has("_time") || marker.has("_BPM") == marker.has("_bpm") ||
+            !unknownFields(marker, {"_time", "_BPM", "_bpm", "_beatsPerBar", "_metronomeOffset"}).empty())
             throw Refuse("unsupported V2 editor BPM marker fields");
         for (const Member& m : marker.members())
             if (!m.value.finite()) throw Refuse("invalid V2 editor BPM marker values");
-        if (marker.at("_BPM").num() <= 0 || marker.get("_beatsPerBar", Value(4)).num() <= 0) throw Refuse("invalid V2 editor BPM marker values");
+        if (marker.get("_BPM", marker.get("_bpm")).num() < 0 || marker.get("_beatsPerBar", Value(4)).num() <= 0) throw Refuse("invalid V2 editor BPM marker values");
     }
 }
 
@@ -121,9 +121,10 @@ Value v2ToV3(const Value& data, bool allowRotations, const Value& baseBpm, int* 
     if (!isFormat(data, "_version", "2.")) throw Refuse("requires V2 beatmap version 2.x");
     const Value& markers = data.get("_BPMChanges", EMPTY_LIST);
     checkGridMarkers(markers);
-    for (const Value& m : markers.items())
-        if (!baseBpm.finite() || baseBpm.num() <= 0 || m.at("_BPM").num() != baseBpm.num())
-            throw Refuse("unsupported top-level V2 BPM changes; runtime timing cannot be dropped");
+    if (!data.at("_version").is("2.0.0"))
+        for (const Value& m : markers.items())
+            if (!baseBpm.finite() || baseBpm.num() <= 0 || m.get("_BPM", m.get("_bpm")).num() != baseBpm.num())
+                throw Refuse("unsupported top-level V2 BPM changes; runtime timing cannot be dropped");
     checkEditorMetadata(data.get("_customData", EMPTY_OBJECT));
     auto emptyList = [](const Value* v) { return !v || (v->array() && v->items().empty()); };
     if (!emptyList(data.find("_waypoints"))) throw Refuse("nonempty V2 waypoints are unsupported");
@@ -545,7 +546,7 @@ int64_t checkChartV4(const Value& data, double maxBeat, double njs) {
                 checkNumber(e.get("hr"), "rotation lane", -360, 360, true);
                 checkNumber(e.get("tr"), "rotation lane", -360, 360, true);
                 double tail = checkNumber(e.get("tb"), key + " tail beat", 0, maxBeat).num();
-                if (tail < head || (arc && tail == head)) throw Refuse(key + " tail must follow head");
+                if (tail < head) throw Refuse(key + " tail precedes head");
                 at(e.get(arc ? "hi" : "i"), notes, key + " head");
                 if (arc) at(e.get("ti"), notes, "arc tail"), at(e.get("ai"), meta, "arc");
                 else slices += at(e.get("ci"), meta, "chain").get("c").whole() - 1;
@@ -736,9 +737,9 @@ NativeChart v3ToV4(const Value& data, const Value& audioData, double njs) {
     const Value& custom = data.get("customData", EMPTY_OBJECT);
     if (custom.on("customEvents")) throw Refuse("Mod-dependent customEvents (such as AnimateTrack) are unsupported; no effects were stripped");
     onlyFields(custom, {"lighter", "time", "bookmarks", "bookmarksUseOfficialBpmEvents"}, "native V4 editor metadata");
-    if (!noKeywords(data)) throw Refuse("native conversion does not yet support light keywords");
     NativeChart made{Value(Object{{"version", "4.1.0"}}), Value(Object{{"version", "4.0.0"}})};
     Value &out = made.chart, &light = made.light;
+    if (!noKeywords(data)) light.set("basicEventTypesWithKeywords", data.at("basicEventTypesWithKeywords"));
     light.set("useNormalEventsAsCompatibleEvents", data.get("useNormalEventsAsCompatibleEvents", FALSE));
 
     for (const Value& e : boundedRows(data.get("colorNotes", EMPTY_LIST), "colorNotes")) {

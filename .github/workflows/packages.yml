@@ -43,6 +43,7 @@ jobs:
           if (!(Test-Path "$bin\clang++.exe")) { throw "Missing Visual Studio LLVM" }
           $bin >> $env:GITHUB_PATH
       - run: python scripts/build.py
+      - run: python scripts/chart_test.py
       - run: python scripts/smoke.py
       - run: npm ci
         working-directory: desktop

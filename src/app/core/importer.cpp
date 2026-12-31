@@ -91,7 +91,7 @@ static MapSource normalizeV4(MapSource in) {
         for (size_t i = 1; i < rows.size(); ++i) {
             const Value& end = rows[i - 1].get("ei", NOTHING);
             const Value& start = rows[i].get("si", NOTHING);
-            if (end.integer() && start.integer() && end.num() >= 0 && end.num() < 192000 * 600 && start.num() == end.num() + 1)
+            if (end.integer() && start.integer() && end.num() >= 0 && end.num() < 192000 * 600 && start.num() > end.num() && start.num() - end.num() <= 3)
                 rows[i - 1].set("ei", start);
         }
     }
@@ -304,7 +304,7 @@ static Song importV2(MapSource source, const SongAudio& audio) {
                 if (preserve) {
                     preserved = true;
                     checkPreservedV3(raw, nativeAudio, level.njs);
-                    raw.set("basicEventTypesWithKeywords", Object{{"d", Array{}}});
+                    if (!raw.has("basicEventTypesWithKeywords")) raw.set("basicEventTypesWithKeywords", Object{{"d", Array{}}});
                     level.light = preservedLights(raw);
                 } else {
                     NativeChart made = v3ToV4(raw, nativeAudio, level.njs);
