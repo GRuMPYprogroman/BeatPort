@@ -88,11 +88,23 @@ fn list(source: &str, page: u32, query: &str, sort: &str, ranked: &str) -> Resul
             url.query_pairs_mut()
                 .append_pair("q", query)
                 .append_pair("sortOrder", sort);
+            const BATCH_SIZE: u64 = 100;
+            if !query.is_empty() {
+                url.query_pairs_mut()
+                    .append_pair("pageSize", &BATCH_SIZE.to_string());
+            }
             if !ranked.is_empty() {
                 url.query_pairs_mut().append_pair("ranked", ranked);
             }
             let data = get(&c, url)?;
-            pages = data["info"]["pages"].as_u64().ok_or(invalid)?;
+            pages = if query.is_empty() {
+                data["info"]["pages"].as_u64().ok_or(invalid)?
+            } else {
+                data["info"]["total"]
+                    .as_u64()
+                    .ok_or(invalid)?
+                    .div_ceil(BATCH_SIZE)
+            };
             for a in data["docs"].as_array().ok_or(invalid)? {
                 let m = &a["metadata"];
                 let Some(v) = a["versions"]

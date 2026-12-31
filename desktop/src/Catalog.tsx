@@ -47,7 +47,7 @@ type Asset = {
   bpm: number;
   duration: number;
 };
-type Feed = { items: Asset[]; pages: number };
+type Feed = { items: Asset[]; pages: number; partial?: boolean };
 type Saved = Record<string, { path: string; hash: string; asset: Asset }>;
 type Props = {
   ip: string;
@@ -57,6 +57,17 @@ type Props = {
   add: (path: string) => Promise<string | undefined>;
 };
 const storage = "catalog-downloads";
+const searchDelay = 600;
+
+function mapSearch(query: string) {
+  const phrase = query.replace(/\s+/g, " ");
+  if (!phrase || /[":]|(^| )-\S/.test(phrase)) return { q: query, words: [] };
+  return {
+    q: phrase.includes(" ") ? `"${phrase}"` : phrase,
+    words: phrase.toLowerCase().split(" "),
+  };
+}
+
 function readSaved(): Saved {
   try {
     return JSON.parse(localStorage.getItem(storage) || "{}") || {};
@@ -104,6 +115,7 @@ export function Catalog({ ip, history, pending, go, add }: Props) {
     }
   }, [saved]);
   const cache = useRef<Feed | undefined>(undefined);
+  const [settledQuery, setSettledQuery] = useState("");
   const maps = category === "maps",
     vrm = category === "vrm",
     mods = !maps && !vrm && category !== "ree";
@@ -111,42 +123,81 @@ export function Catalog({ ip, history, pending, go, add }: Props) {
   const Icon = categories.find((c) => c[0] === category)![2];
   const library = status === "installed" || status === "saved";
   const local = mods || library;
-  const remotePage = local ? 1 : page,
-    remoteQuery = local ? "" : query.trim(),
+  const remoteQuery = local ? "" : query.trim(),
+    collectMaps = maps && !!remoteQuery,
+    paginateHere = local || collectMaps,
+    remotePage = paginateHere ? 1 : page,
     remoteSort = maps ? sort : "Latest";
+  useEffect(() => {
+    if (local || vrm) {
+      setSettledQuery("");
+      return;
+    }
+    const timer = setTimeout(() => setSettledQuery(remoteQuery), searchDelay);
+    return () => clearTimeout(timer);
+  }, [remoteQuery, local, vrm]);
+  const searching = !local && remoteQuery !== settledQuery;
   useEffect(() => {
     let alive = true;
     fail(false);
     show(undefined);
-    if (vrm || library) return;
+    if (vrm || library || searching) return;
     if (mods && cache.current) {
       show(cache.current);
       return;
     }
-    const timer = setTimeout(
-      () =>
-        invoke<Feed>("catalog", {
-          source,
-          page: remotePage,
-          query: remoteQuery,
-          sort: remoteSort,
-          ranked,
-        })
-          .then((data) => {
-            if (!alive) return;
-            if (mods) cache.current = data;
+    const timer = setTimeout(async () => {
+      const { q, words } = mapSearch(collectMaps ? remoteQuery : "");
+      const matches = new Map<string, Asset>();
+      try {
+        for (let batch = remotePage; alive; batch++) {
+          const data = await invoke<Feed>("catalog", {
+            source,
+            page: batch,
+            query: collectMaps ? q : remoteQuery,
+            sort: remoteSort,
+            ranked,
+          });
+          if (!alive) return;
+          if (mods) cache.current = data;
+          if (!collectMaps) {
             show(data);
-          })
-          .catch(() => {
-            if (alive) fail(true);
-          }),
-      remoteQuery ? 350 : 0,
-    );
+            return;
+          }
+          for (const item of data.items) {
+            const fields = [item.title, item.author, item.mapper].map((field) =>
+              field?.toLowerCase(),
+            );
+            if (
+              words.every((word) =>
+                fields.some((field) => field?.includes(word)),
+              )
+            )
+              matches.set(item.id, item);
+          }
+          const partial = batch < data.pages;
+          show({ items: [...matches.values()], pages: data.pages, partial });
+          if (!partial) return;
+        }
+      } catch {
+        if (alive) fail(true);
+      }
+    }, 0);
     return () => {
       alive = false;
       clearTimeout(timer);
     };
-  }, [source, remotePage, remoteQuery, remoteSort, ranked, version, library]);
+  }, [
+    source,
+    searching,
+    remotePage,
+    remoteQuery,
+    collectMaps,
+    remoteSort,
+    ranked,
+    version,
+    library,
+  ]);
   const refresh = () => {
     cache.current = undefined;
     retry((n) => n + 1);
@@ -187,10 +238,10 @@ export function Catalog({ ip, history, pending, go, add }: Props) {
   if (mods && sort === "Size") found.sort((a, b) => a.size - b.size);
   const pages = Math.max(
     1,
-    local ? Math.ceil(found.length / count) : feed?.pages || 1,
+    paginateHere ? Math.ceil(found.length / count) : feed?.pages || 1,
   );
   const current = Math.min(page, pages);
-  const items = local
+  const items = paginateHere
     ? found.slice((current - 1) * count, current * count)
     : found;
   async function take(a: Asset) {
@@ -243,7 +294,7 @@ export function Catalog({ ip, history, pending, go, add }: Props) {
       >
         <ChevronLeft />
       </Button>
-      {current} / {pages}
+      {current} / {results?.partial ? "…" : pages}
       <Button
         variant="secondary"
         size="icon-sm"
@@ -293,6 +344,7 @@ export function Catalog({ ip, history, pending, go, add }: Props) {
               if (id === category) return;
               choose(id);
               search("");
+              setSettledQuery("");
               turn(1);
               order("Latest");
               rank("");
@@ -390,10 +442,10 @@ export function Catalog({ ip, history, pending, go, add }: Props) {
           </div>
           <div className="row summary">
             <span>
-              {!local && status ? t.pageStatus : ""}
+              {!paginateHere && status ? t.pageStatus : ""}
               {ip ? "PS4 · " + ip : t.ipHint}
             </span>
-            {results && pager}
+            {results && (!paginateHere || items.length > 0) && pager}
           </div>
           {failure && (
             <div className="row alert">
@@ -404,7 +456,8 @@ export function Catalog({ ip, history, pending, go, add }: Props) {
               </Button>
             </div>
           )}
-          {!results ? (
+          {failure && !items.length ? null : !results ||
+            (results.partial && !items.length) ? (
             <Skeletons />
           ) : !items.length ? (
             <div className="hub">
