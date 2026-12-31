@@ -59,6 +59,7 @@ void inParallel(size_t count, const std::function<void(size_t)>& job) {
     if (parts.failed) std::rethrow_exception(parts.failed);
 }
 
+#ifndef ORBEATS_OFFLINE
 // ---- Pipeline ----------------------------------------------------------------------------------
 
 Pipeline::Pipeline(size_t count, size_t makeThreads, Steps all, const std::atomic<bool>& cancelled) : makers(makeThreads), steps(std::move(all)), cancel(cancelled), things(count) {}
@@ -190,4 +191,5 @@ void Pipeline::alone(const std::function<void()>& job) {
     job();
 }
 
+#endif
 }  // namespace orb

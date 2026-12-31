@@ -3,8 +3,8 @@ import contextlib
 import hashlib
 import ipaddress
 import json
-import select
-import subprocess
+import os
+import threading
 import sys
 import tempfile
 import time
@@ -22,6 +22,14 @@ def emit(**data):
 
 class Duplicate(Exception):
     pass
+
+
+cancelled = threading.Event()
+
+
+def watch_parent():
+    os.read(sys.stdin.fileno(), 1)
+    cancelled.set()
 
 
 class Meter:
@@ -51,7 +59,7 @@ class Meter:
             f.rmd(self.stage)
 
     def check_cancel(self):
-        if not self.locked and select.select([sys.stdin], [], [], 0)[0]:
+        if not self.locked and cancelled.is_set():
             raise InterruptedError("Отменено")
 
     def __call__(self, phase, count=0):
@@ -152,7 +160,7 @@ def run(ip, source, digest, repeat):
     addr = ipaddress.IPv4Address(ip)
     core.check(any(addr in ipaddress.ip_network(n) for n in
                    ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")), "Нужен локальный IP")
-    path = Path(subprocess.check_output(["wslpath", "-u", source], text=True).strip())
+    path = Path(source)
     meter = core.transfer_event = Meter()
     core.staging_path = meter.remember
     meter("Подготовка")
@@ -181,6 +189,12 @@ def run(ip, source, digest, repeat):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--cli"]:
+        core.main()
+        sys.exit()
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")
+    threading.Thread(target=watch_parent, daemon=True).start()
     try:
         with contextlib.redirect_stdout(sys.stderr):
             run(*sys.argv[1:])

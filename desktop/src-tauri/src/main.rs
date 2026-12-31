@@ -6,7 +6,6 @@ use std::{
     fs,
     io::{self, BufRead, BufReader, Read, Write},
     net::{Ipv4Addr, TcpStream, UdpSocket},
-    os::windows::process::CommandExt,
     path::PathBuf,
     process::{ChildStdin, Command, Stdio},
     sync::Mutex,
@@ -34,7 +33,13 @@ fn private(ip: &str) -> Result<Ipv4Addr> {
         .ok_or("Введите локальный IPv4 консоли".into())
 }
 fn data(app: &AppHandle) -> Result<PathBuf> {
-    let root = app.path().app_data_dir().map_err(err)?;
+    let exe = std::env::current_exe().map_err(err)?;
+    let parent = exe.parent().ok_or("Ошибка пути")?;
+    let root = if parent.join("portable.txt").is_file() {
+        parent.join("data")
+    } else {
+        app.path().app_data_dir().map_err(err)?
+    };
     fs::create_dir_all(&root).map_err(err)?;
     Ok(root)
 }
@@ -148,14 +153,18 @@ fn cancel() -> Result<()> {
     }
     Ok(())
 }
-fn root() -> Result<PathBuf> {
-    let dir = std::env::current_exe().map_err(err)?;
-    for p in dir.ancestors().skip(1).take(5) {
-        if p.join("transfer.py").is_file() && p.join("orzip").is_file() {
-            return Ok(p.to_owned());
-        }
+fn worker(app: &AppHandle) -> Result<PathBuf> {
+    let name = format!("beatport-worker{}", std::env::consts::EXE_SUFFIX);
+    let path = app
+        .path()
+        .resource_dir()
+        .map_err(err)?
+        .join("runtime")
+        .join(name);
+    if !path.is_file() {
+        return Err("Не найден модуль передачи. Переустановите BeatPort.".into());
     }
-    Err("Поместите программу рядом с transfer.py, install.py и orzip".into())
+    Ok(path)
 }
 fn run(app: &AppHandle, ip: &str, path: &str, hash: &str, repeat: bool) -> Result<Value> {
     let mut child = {
@@ -166,24 +175,12 @@ fn run(app: &AppHandle, ip: &str, path: &str, hash: &str, repeat: bool) -> Resul
         if job.is_some() {
             return Err("Передача уже идёт".into());
         }
-        let mut child = Command::new("wsl.exe")
-            .args(["-d", "Ubuntu", "--cd"])
-            .arg(root()?)
-            .args([
-                "--exec",
-                "python3",
-                "-I",
-                "-B",
-                "-X",
-                "utf8",
-                "-u",
-                "./transfer.py",
-                ip,
-                path,
-                hash,
-                if repeat { "yes" } else { "no" },
-            ])
-            .creation_flags(0x08000000)
+        let mut command = Command::new(worker(app)?);
+        #[cfg(windows)]
+        std::os::windows::process::CommandExt::creation_flags(&mut command, 0x08000000);
+        let mut child = command
+            .env("BEATPORT_DATA", data(app)?)
+            .args([ip, path, hash, if repeat { "yes" } else { "no" }])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
@@ -192,8 +189,7 @@ fn run(app: &AppHandle, ip: &str, path: &str, hash: &str, repeat: bool) -> Resul
         *job = child.stdin.take();
         child
     };
-    let mut result =
-        json!({"error":"Не удалось запустить импорт. Проверьте WSL Ubuntu и Python 3."});
+    let mut result = json!({"error":"Не удалось запустить импорт. Переустановите BeatPort."});
     for line in BufReader::new(child.stdout.take().unwrap())
         .lines()
         .map_while(|r| r.ok())
@@ -230,12 +226,14 @@ async fn transfer(
             *CANCELLED.lock().unwrap() = false;
             Reservation
         };
-        let _lock = std::os::windows::fs::OpenOptionsExt::share_mode(
-            fs::OpenOptions::new().create(true).write(true),
-            0,
-        )
-        .open(data(&app)?.join("transfer.lock"))
-        .map_err(|_| "Передача уже идёт в другом окне")?;
+        let lock = fs::OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .write(true)
+            .open(data(&app)?.join("transfer.lock"))
+            .map_err(err)?;
+        lock.try_lock()
+            .map_err(|_| "Передача уже идёт в другом окне")?;
         let mut item = describe(&path)?;
         if item["hash"] != hash {
             return Err("Файл изменился. Добавьте заново.".into());

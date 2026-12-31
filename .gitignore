@@ -1,0 +1,12 @@
+/.venv/
+/build/
+/dist/
+/backups/
+/local/
+/maps/*.zip
+/characters/*
+/notes/*
+/sabers/*
+/stages/*
+__pycache__/
+/desktop/src-tauri/runtime/

@@ -5,7 +5,7 @@ use tauri::webview::DownloadEvent;
 
 fn client(seconds: u64) -> Result<Client> {
     Client::builder()
-        .user_agent("BeatPort/1.0")
+        .user_agent("BeatPort/1.1")
         .timeout(Duration::from_secs(seconds))
         .connect_timeout(Duration::from_secs(8))
         .redirect(reqwest::redirect::Policy::none())
@@ -132,11 +132,11 @@ pub async fn catalog(
     blocking(move || list(&source, page, &query, &sort, &ranked)).await
 }
 
-fn folder(name: &str) -> Result<PathBuf> {
-    let dir = root()?.join(name);
+fn folder(app: &AppHandle, name: &str) -> Result<PathBuf> {
+    let dir = data(app)?.join(name);
     fs::create_dir_all(&dir).map_err(err)?;
     if dir.canonicalize().map_err(err)?.parent()
-        != Some(root()?.canonicalize().map_err(err)?.as_path())
+        != Some(data(app)?.canonicalize().map_err(err)?.as_path())
     {
         return Err("Проверьте папку назначения".into());
     }
@@ -238,7 +238,13 @@ fn destination(id: &str, url: &Url) -> Result<(&'static str, &'static str)> {
     }
 }
 #[tauri::command]
-pub async fn acquire(id: String, title: String, url: String, size: u64) -> Result<String> {
+pub async fn acquire(
+    app: AppHandle,
+    id: String,
+    title: String,
+    url: String,
+    size: u64,
+) -> Result<String> {
     blocking(move || {
         let url = Url::parse(&url).map_err(err)?;
         let (dir, ext) = destination(&id, &url)?;
@@ -255,7 +261,7 @@ pub async fn acquire(id: String, title: String, url: String, size: u64) -> Resul
         } else {
             Some(size)
         };
-        save(&folder(dir)?, r, ext, &id, &title, expected)
+        save(&folder(&app, dir)?, r, ext, &id, &title, expected)
     })
     .await
 }
@@ -276,7 +282,7 @@ pub async fn vroid(app: AppHandle) -> Result<()> {
         Ok(())
     })
     .await?;
-    let dir = folder("characters")?;
+    let dir = folder(&app, "characters")?;
     tauri::WebviewWindowBuilder::new(
         &app,
         "vroid",

@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Offline map and model importer for OrBeats 0.24.0. The only network peer is the chosen PS4.
-import ftplib, hashlib, ipaddress, json, re, shutil, subprocess, tempfile, uuid
+import os, sys, ftplib, hashlib, ipaddress, json, re, shutil, subprocess, tempfile, uuid
 from pathlib import Path
 from datetime import datetime
 
-BASE = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parent
+BASE = Path(os.environ.get("BEATPORT_DATA", Path.cwd() if getattr(sys, "frozen", False) else ROOT))
+CONVERTER = (ROOT if getattr(sys, "frozen", False) else ROOT / "build") / ("orzip.exe" if os.name == "nt" else "orzip")
 SONGS = '/data/orbeats/songs'
 INDEX = 'library.bin'
 def stop(s): raise RuntimeError(s)
@@ -65,15 +67,12 @@ def put(f, path, name):
     check(found.digest() == expected.digest(), 'Проверка передачи не прошла: ' + name)
 
 def tool(tmp, *args):
-    r=subprocess.run([str(tmp/'orzip'),*args],cwd=tmp,env={'ORBEATS_ROOT':str(tmp),'LANG':'C.UTF-8'},capture_output=True,encoding='utf-8',errors='replace',timeout=240)
+    r=subprocess.run([str(CONVERTER),*args],cwd=tmp,env=dict(os.environ, ORBEATS_ROOT='.'),creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0),capture_output=True,encoding='utf-8',errors='replace',timeout=240)
     check(r.returncode==0,r.stderr.strip() or f'Код конвертера {r.returncode}')
     return r.stdout.strip()
 def show(s):
     return ''.join(c for c in s if c.isprintable() or c=='\n')
 def convert(tmp, archives, old, mask, remote):
-    exe=tmp/'orzip'
-    shutil.copyfile(BASE/'orzip',exe)
-    exe.chmod(0o700)
     folder=tmp/SONGS[1:]
     folder.mkdir(parents=True)
     if old is not None: (folder/INDEX).write_bytes(old)
@@ -84,7 +83,9 @@ def convert(tmp, archives, old, mask, remote):
     count=0
     for path in archives:
         print('Обработка',show(path.name),flush=True)
-        result=tool(tmp,str(path),str(mask))
+        archive = tmp / "map.zip"
+        shutil.copyfile(path, archive)
+        result=tool(tmp,archive.name,str(mask))
         if result=='DUP':
             print('Уже есть, пропускаю.')
         else:

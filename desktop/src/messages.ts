@@ -23,11 +23,11 @@ const labels: Record<string, string> = {
   Персонаж: "Avatar",
   "Неподдерживаемый формат": "Unsupported file format",
   "Выберите обычный файл": "Select a regular file",
-  "Поместите программу рядом с transfer.py, install.py и orzip":
-    "Place BeatPort next to transfer.py, install.py and orzip",
+  "Не найден модуль передачи. Переустановите BeatPort.":
+    "Transfer worker missing. Reinstall BeatPort.",
   "Передача уже идёт": "A transfer is already in progress",
-  "Не удалось запустить импорт. Проверьте WSL Ubuntu и Python 3.":
-    "Couldn’t start the import. Check Ubuntu in WSL and Python 3.",
+  "Не удалось запустить импорт. Переустановите BeatPort.":
+    "Couldn’t start the import. Reinstall BeatPort.",
   "Передача уже идёт в другом окне": "A transfer is running in another window",
   "Файл изменился. Добавьте заново.": "File changed. Add it again.",
   "Неожиданный ответ каталога": "Unexpected catalog response",

@@ -3,7 +3,15 @@
 #include <cstdarg>
 #include <cstring>
 
-#include <openssl/sha.h>  // Local build, 2026-12-30, system OpenSSL 3.
+#ifdef _WIN32
+#define NOMINMAX
+#include <windows.h>
+#include <bcrypt.h>
+#elif defined(__APPLE__)
+#include <CommonCrypto/CommonDigest.h>
+#else
+#include <openssl/sha.h>
+#endif
 #include "miniz.h"
 
 namespace orb {
@@ -16,7 +24,14 @@ static std::string hex(const uint8_t* data, size_t size) {
 
 std::string sha256(std::string_view data) {
     uint8_t digest[32];
+#ifdef _WIN32
+    if (data.size() > ULONG_MAX || BCryptHash(BCRYPT_SHA256_ALG_HANDLE, nullptr, 0,
+            (PUCHAR)data.data(), ULONG(data.size()), digest, sizeof digest) < 0) throw Refuse("sha256 error");
+#elif defined(__APPLE__)
+    if (data.size() > UINT32_MAX || !CC_SHA256(data.data(), CC_LONG(data.size()), digest)) throw Refuse("sha256 error");
+#else
     if (!SHA256(reinterpret_cast<const uint8_t*>(data.data()), data.size(), digest)) throw Refuse("sha256 error");
+#endif
     return hex(digest, 32);
 }
 

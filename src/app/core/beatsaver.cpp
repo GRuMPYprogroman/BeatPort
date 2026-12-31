@@ -55,6 +55,7 @@ unsigned missingMods(const MapCard& card, unsigned installed) {
     return best;
 }
 
+#ifndef ORBEATS_OFFLINE
 std::vector<MapCard> search(Http& http, const Search& query, int page) {
     static_assert(std::size(SEARCH_FILTERS) == std::size(quest::searchFilters));
     if (size_t(query.sort) >= std::size(SORTS) || size_t(query.filter) >= std::size(SEARCH_FILTERS)) throw Refuse("Unknown search option");
@@ -122,6 +123,7 @@ std::vector<MapCard> listMaps(Http& http, const std::string& id, int page, bool&
     return out;
 }
 
+#endif
 std::string mapHash(const Files& files) {
     Sha1 hash;
     for (auto& [name, data] : files)
@@ -131,9 +133,11 @@ std::string mapHash(const Files& files) {
     return hash.hex();
 }
 
+#ifndef ORBEATS_OFFLINE
 Files download(Http& http, const MapCard& map, const Http::Progress& progress) {
     return openMap(unzip(http.get(map.downloadUrl, 100'000'000, progress)), map.hash);
 }
+#endif
 Files openMap(Files all, const std::string& mapHashWanted) {
     Files files;
     // Some archives keep the map in a folder.
