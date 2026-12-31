@@ -1,51 +1,46 @@
 <div align="center">
-  <img src="desktop/src-tauri/icons/128x128.png" width="100" alt="">
+  <img src="desktop/src-tauri/icons/128x128.png" width="92" alt="">
   <h1>BeatPort</h1>
-  <p><strong>Карты и модели для Beat Saber с компьютера на PS4</strong></p>
-  <p>Windows 11 x64 &nbsp;·&nbsp; WSL 2 &nbsp;·&nbsp; GoldHEN FTP &nbsp;·&nbsp; GPL-3.0-only</p>
-  <p><a href="#start">Быстрый старт</a> · <a href="#requirements">Зависимости</a> · <a href="#formats">Форматы</a> · <a href="#help">Решение проблем</a> · <a href="desktop/README.md">Сборка</a></p>
+  <p><strong>Send custom Beat Saber maps and models from Windows to PS4</strong></p>
+  <p><a href="https://github.com/GRuMPYprogroman/BeatPort/archive/refs/heads/main.zip"><strong>Download for Windows x64</strong></a> · <a href="#requirements">Requirements</a> · <a href="#supported-files">File formats</a> · <a href="desktop/README.md">Build from source</a></p>
 </div>
 
-BeatPort — самостоятельное приложение для Windows. Выберите карты, мечи, блоки, сцены и аватары, соберите очередь и отправьте её по домашней сети. BeatPort подготовит карты на ПК, перенесёт файлы по FTP и проверит результат по SHA-256.
+BeatPort prepares maps on your PC, transfers files over GoldHEN FTP and reads them back to verify their SHA-256 hashes. Queue your own files offline or browse the built-in catalog with an internet connection.
 
-![Окно BeatPort с подключением к PS4 и очередью передачи](docs/transfer.png)
+![BeatPort in English showing the PS4 connection controls, drop area and transfer queue](docs/transfer.png)
 
-<a id="start"></a>
-## Первая передача
+## First transfer
 
-1. Скачайте проект через **Code → Download ZIP** и распакуйте целиком в папку с правом записи, например `C:\BeatPort`. Для запуска нужны **BeatPort.exe**, `install.py`, `transfer.py` и `orzip` в одной папке.
-2. Проверьте [зависимости](#requirements). На PS4 полностью закройте Beat Saber и OrBeats Manager, затем включите **FTP Server** в GoldHEN.
-3. Откройте **BeatPort.exe → Передача → Найти PS4**. Сверьте адрес с **Настройки → Сеть → Просмотреть состояние соединения** на консоли. Можно ввести IPv4 вручную без порта. Зелёная точка означает ответ FTP, число рядом показывает задержку.
-4. Перетащите файлы в окно или нажмите **Выбрать файлы**. Уберите лишнее крестиком и нажмите **Отправить на PS4**. Разбирать файлы по папкам вручную нужно только в консольном режиме.
-5. Дождитесь статуса **Отправлено и проверено**. Пока идёт запись, оставьте игру и менеджер закрытыми и не запускайте второй импорт. После завершения выключите FTP.
+1. Extract the **entire ZIP** to a writable folder such as `C:\BeatPort`. Keep `BeatPort.exe`, `transfer.py`, `install.py` and `orzip` together. Check the [requirements](#requirements) before sending files.
+2. Close Beat Saber and OrBeats Manager on your PS4. Enable **FTP Server** in GoldHEN. Keep both apps closed until the transfer finishes.
+3. Launch **BeatPort.exe**. The first launch is in Russian. Click the **UK flag** just left of **?** for English. The flag shows the language you can switch to. BeatPort remembers your choice.
+4. In **Transfer**, click **Find PS4** or enter the console’s private IPv4 address without a port. Check it against **Settings → Network → View Connection Status** on the PS4. A green dot means the FTP server responded. The number beside it is the response time.
+5. Drop files into the window, click **Choose files** or [add items from the catalog](#catalog-and-history). Review the queue and click **Send to PS4**. Wait for **Sent and verified**, then turn off FTP.
 
-**Где искать результат?** Карты открываются в **Beat Saber → Solo** на вкладке пользовательских песен. Для каждой модели сначала выберите **OrBeats → Models → категория → Installed → модель → Convert for the PS4**. Затем закройте менеджер и выберите модель в **Beat Saber → Mods → Custom Models**.
+**Maps** appear in **Beat Saber → Solo** under custom songs. For **models**, open **OrBeats → Models → category → Installed → model → Convert for the PS4**. Repeat for each model, close OrBeats and select it in **Beat Saber → Mods → Custom Models**.
 
-<a id="requirements"></a>
-## Что понадобится
+## Requirements
 
-| Где | Компонент | Для чего |
-| --- | --- | --- |
-| ПК | Windows 11 x64 и Microsoft Edge WebView2 Runtime | Графический интерфейс |
-| ПК | WSL 2 с Ubuntu 24.04 x86-64 под именем `Ubuntu` | Запуск обработчика передачи и конвертера |
-| Внутри Ubuntu | Python 3, `wslpath`, glibc и OpenSSL 3 (`libcrypto.so.3`) | Скрипты используют стандартную библиотеку Python. Пакеты pip не нужны |
-| PS4 | GoldHEN с FTP на порту `2121` | Передача по локальной сети |
-| PS4 | Beat Saber CUSA12878 версии 02.04 и OrBeats 0.24.0 | Целевая конфигурация игры и библиотеки |
-| PS4 | SongCore для карт, Custom Models и Mod Settings для моделей | Установите нужные моды через OrBeats → Mods |
-| Сеть | ПК и PS4 в одной домашней сети | Для своих файлов интернет не требуется. Онлайн-каталог использует интернет на ПК |
+| Component | Target setup |
+| --- | --- |
+| PC | Windows 11 x64 with Microsoft Edge WebView2 Runtime |
+| Transfer tools | WSL 2 with Ubuntu 24.04 x86-64 registered as `Ubuntu`, Python 3, `wslpath`, glibc and OpenSSL 3 (`libcrypto.so.3`) |
+| PS4 | GoldHEN FTP on port 2121, Beat Saber CUSA12878 version 02.04 and OrBeats 0.24.0 |
+| OrBeats mods | SongCore for maps, Custom Models and Mod Settings for models |
+| Network | PC and console on the same trusted local network. Keep port 2121 off the public internet. |
 
-Готовая сборка включает `orzip`. Устанавливать Python в Windows, Node.js, Rust или компилятор C++ для запуска не нужно. Игра, моды, музыка и модели в комплект не входят.
+The download includes the Linux converter. You can run the app without installing Node.js, Rust or Windows Python. The game, mods, music and models are separate.
 
 <details>
-<summary><strong>Настройка и проверка WSL</strong></summary>
+<summary><strong>Set up and check WSL</strong></summary>
 
-В PowerShell выполните `wsl -l -v`. Если дистрибутива ещё нет, откройте PowerShell от администратора и установите Ubuntu 24.04 с нужным именем на версии WSL, поддерживающей параметр `--name`.
+Run `wsl -l -v` in PowerShell. If you need a new distribution, use an elevated PowerShell window and a WSL version that supports `--name`.
 
 ```powershell
 wsl --install -d Ubuntu-24.04 --name Ubuntu
 ```
 
-Перезагрузите ПК, если Windows попросит, и завершите первую настройку Ubuntu. Затем в PowerShell из папки BeatPort выполните
+Restart if prompted, complete Ubuntu’s first launch and run these checks from the extracted BeatPort folder. Adjust the example path if needed.
 
 ```powershell
 wsl -l -v
@@ -54,74 +49,60 @@ wsl -d Ubuntu --exec wslpath -u "C:\BeatPort"
 wsl -d Ubuntu --exec ldd ./orzip
 ```
 
-В выводе последней команды у библиотек должны быть пути без `not found`. Если отсутствуют Python или OpenSSL, в Ubuntu 24.04 выполните `sudo apt update && sudo apt install python3 libssl3t64`.
+All libraries should resolve. If Python or OpenSSL is missing, run `sudo apt update && sudo apt install python3 libssl3t64` inside Ubuntu 24.04. The scripts use the Python standard library.
 
-Графическая версия обращается именно к `Ubuntu`. Если у вас только `Ubuntu-24.04`, можно использовать консольный режим, заменив `-d Ubuntu` на `-d Ubuntu-24.04` в START.cmd. Эта правка действует только на скрипт.
+The desktop app calls `Ubuntu` by name. If your distribution is called `Ubuntu-24.04`, you can use the command-line launcher by changing `-d Ubuntu` to `-d Ubuntu-24.04` in `START.cmd`. That edit only affects the launcher.
 
 </details>
 
-<a id="formats"></a>
-## Поддерживаемые файлы
+## Catalog and history
 
-| Содержимое | Форматы | Лимит на файл | Папка для START.cmd |
+Choose a category, search or filter the results, then click **Download & queue**. Click **Go to transfer** to review your selection. Downloads stay in the category folders next to BeatPort. Follow each creator’s terms.
+
+![BeatMods saber results in BeatPort with search, sorting, status filters and download buttons](docs/catalog.png)
+
+- **BeatSaver** supplies map ZIPs. **BeatMods** supplies sabers, notes, platforms and avatars. **BeatLeader** supplies ReeSabers presets.
+- **VRoid Hub** opens in a separate window. Choose a downloadable model, sign in if required and accept the creator’s terms. BeatPort saves the VRM in `characters` and queues it.
+- **New** filters the current page for maps and ReeSabers. **On PC** and **Installed** search saved entries in the selected category. **Installed** means the file hash appears in successful transfers to the selected IP. BeatPort cannot detect later deletions or confirm model conversion.
+- **History** supports searches by file name and IP. **Add to queue** reads the original file again. If prompted to resend, BeatPort checks existing content before replacing it. Different content stops the repeat transfer. Maps already indexed stay listed once.
+
+## Supported files
+
+| Content | Extensions | Desktop limit per file | Folder for START.cmd |
 | --- | --- | ---: | --- |
-| Карта | `.zip` | 100 МБ | `maps` |
-| Мечи | `.saber`, `.whacker` | 400 МБ | `sabers` |
-| Пресеты ReeSabers | `.reesaber`, `.json` | 400 МБ | `sabers` |
-| Блоки | `.bloq`, `.cyoob` | 400 МБ | `notes` |
-| Сцены | `.plat` | 400 МБ | `stages` |
-| Персонажи | `.avatar`, `.vrm` | 400 МБ | `characters` |
+| Map | `.zip` | 100 MB | `maps` |
+| Sabers | `.saber`, `.whacker` | 400 MB | `sabers` |
+| ReeSabers presets | `.reesaber`, `.json` | 400 MB | `sabers` |
+| Notes | `.bloq`, `.cyoob` | 400 MB | `notes` |
+| Platforms | `.plat` | 400 MB | `stages` |
+| Avatars | `.avatar`, `.vrm` | 400 MB | `characters` |
 
-**Карты.** Оставьте одну карту в одном ZIP. Внутри нужны `Info.dat`, файлы сложностей, обложка и аудио Ogg Vorbis. Допускается одна вложенная папка. MP3, плейлисты и сборники не поддерживаются. Для первой проверки подойдёт Standard. Сцены по ссылкам не загружаются.
+Keep **one map per ZIP** with `Info.dat`, difficulty files, cover art and Ogg Vorbis audio. One enclosing folder is supported. MP3, playlists and multi-map packs are unsupported. Linked platforms are skipped.
 
-**Модели.** Из обычного ZIP извлеките файл модели. Оставьте `.whacker`, `.cyoob` и `.reesaber` в исходном виде. В JSON нужен непустой массив `Modules`. Длинные имена сокращаются до 60 байт UTF-8 без расширения. В категории поддерживается до 500 имён. Окончательная совместимость определяется при конвертации на PS4.
+Extract models from ordinary ZIP archives. Leave `.whacker`, `.cyoob` and `.reesaber` files intact. JSON presets need a non-empty `Modules` array. The importer shortens model names to 60 UTF-8 bytes before the extension and allows up to 500 names per category. Final compatibility depends on conversion on the PS4.
 
-## Каталог и история
-
-| Источник | Как добавить в очередь |
-| --- | --- |
-| BeatSaver | Найдите карточку и нажмите **Выбрать ZIP**. Укажите свой архив этой карты. BeatPort скопирует его в `maps` без автоматической проверки соответствия названию |
-| BeatMods и ReeSabers | Нажмите **Скачать в очередь**. Файл сохранится в папке своей категории рядом с программой |
-| VRoid Hub | Откройте модель в дополнительном окне. Для скачивания VRM могут потребоваться вход и принятие условий автора |
-
-Нажмите **К передаче**, чтобы проверить очередь. Загруженные файлы останутся на компьютере. Соблюдайте условия авторов контента.
-
-- **Установлено** означает успешную отправку файла на выбранный IP по истории. Удаление на PS4 и результат конвертации приложение не отслеживает.
-- **Новые** для карт и ReeSabers фильтрует текущую страницу. **На ПК** и **Установлены** ищут среди сохранённых карточек категории.
-- В **Истории** можно искать по имени и IP. Кнопка **В очередь** заново читает исходник с диска. При повторе BeatPort запрашивает подтверждение и останавливает запись, если содержимое уже существующего объекта отличается.
-
-## Проверка и восстановление
-
-BeatPort передаёт файлы по одному. В прогресс входят отправка и обратное чтение с проверкой SHA-256. Отмена может дождаться ответа FTP или завершения конвертации. Во время финальной публикации отмена недоступна.
-
-| Путь | Что хранится |
-| --- | --- |
-| `%APPDATA%\local.orbeats.desktop` | Последний IP в `console.txt`, история с путями и хешами в `history.json`. Имя папки сохранено для совместимости |
-| Профиль WebView2 | Привязки карточек каталога к локальным файлам |
-| `backups` рядом с программой | Индекс до и после импорта, список новых файлов `added.txt` |
-| `/data/orbeats/songs` на PS4 | Карты и индекс `library.bin`, который публикуется последним |
-| `/data/orbeats/models` на PS4 | Исходники моделей по категориям |
+## Troubleshooting and recovery
 
 > [!IMPORTANT]
-> Перед большим импортом сохраните полную копию `/data/orbeats/songs` на ПК. В `backups` нет аудиофайлов. Используйте FTP только в доверенной сети и не открывайте порт 2121 в интернет.
+> Before a large import, back up the entire `/data/orbeats/songs` folder. BeatPort’s `backups` folder contains indexes and a file list only. Keep a single import running at a time.
 
-<a id="help"></a>
-## Если что-то пошло не так
-
-| Симптом | Что проверить |
+| Symptom | What to check |
 | --- | --- |
-| Поиск ничего не нашёл | Поиск ограничен подсетью /24 основного подключения. При VPN или другой подсети введите IP вручную. Проверьте FTP и изоляцию устройств в гостевой сети |
-| Окно не открывается | Проверьте WebView2 Runtime и запуск из распакованной папки |
-| Импорт не стартует | Проверьте имя Ubuntu, доступность Python и соседних файлов по инструкции выше |
-| Модель пропущена | Проверьте совпадение имён без учёта регистра, включая `.bsm`, `.info` и `.png`. Для другого варианта задайте новое имя |
-| Оборвалась передача | Оставьте игру закрытой. Сохраните сообщение об ошибке и сравните индекс с резервными копиями по [подробной инструкции](README.txt). Не удаляйте `library.bin` и папку `songs` |
+| Window won’t open | Extract the whole archive and check WebView2 Runtime. |
+| No PS4 found | Discovery checks the primary connection’s /24 subnet. Try the IP manually, check FTP and check guest network isolation or VPN routing. |
+| Import won’t start | Check the Ubuntu name, Python and converter dependencies above. |
+| Model name in use | Check the category for case-insensitive matches including `.bsm`, `.info` and `.png`. Give a different variant a unique name. |
+| Cancellation takes time | Wait for conversion or an FTP response. Cancellation is disabled during final publication. |
+| Connection lost | Keep the game closed. Save the error and follow the [recovery steps](README.txt) before changing any console files. |
 
-### Пробный запуск без PS4
+BeatPort stores the last IP and transfer history in `%APPDATA%\local.orbeats.desktop\console.txt` and `history.json`. WebView2 stores the language and catalog associations. On PS4, maps go to `/data/orbeats/songs` and models to `/data/orbeats/models`.
 
-Разложите файлы по папкам из таблицы, запустите **START.cmd** и на запрос IP нажмите Enter. Результат появится в `local`. Пробная библиотека создаётся с нуля, поэтому её нельзя копировать поверх действующей. Для реальной отправки через START.cmd введите IP, проверьте список и подтвердите запись словом `YES`.
+### Try a local build without a PS4
 
-## Разработка и лицензии
+Place files directly in the folders above and launch **START.cmd**. The command-line prompts are in Russian. Press Enter at the IP prompt to build in `local`. This creates a fresh library. Never copy it over your existing PS4 library. See the [offline guide](README.txt) for the full workflow.
 
-[Инструкция по сборке](desktop/README.md) · [Интерфейс](desktop/src) · [Код Tauri](desktop/src-tauri/src) · [Обработчик передачи](transfer.py) · [Контрольные суммы](SHA256SUMS)
+## Source and licenses
 
-BeatPort распространяется на условиях [GPL-3.0-only](src/LICENSE). Для подготовки карт используется отдельная утилита `orzip` с кодом из [OrBeats 0.24.0](https://github.com/Wkrotik/OrBeats/tree/978b4163bcfd8ba6fd6d610774205a603468e461). В [src](src) сохранены исходники конвертера и [уведомления авторов](src/SOURCE_ORIGIN.md). Для компонентов интерфейса действует [лицензия shadcn/ui](desktop/shadcn-LICENSE.md).
+[Build instructions](desktop/README.md) · [React UI](desktop/src) · [Tauri backend](desktop/src-tauri/src) · [Transfer worker](transfer.py) · [Checksums](SHA256SUMS)
+
+BeatPort is an independent project distributed under [GPL-3.0-only](src/LICENSE). The bundled `orzip` converter uses code from [OrBeats 0.24.0](https://github.com/Wkrotik/OrBeats/tree/978b4163bcfd8ba6fd6d610774205a603468e461). See the [converter sources](src), [attribution notes](src/SOURCE_ORIGIN.md) and [shadcn/ui license](desktop/shadcn-LICENSE.md).

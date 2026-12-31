@@ -39,9 +39,10 @@ import {
   DialogTitle,
   DialogDescription,
 } from "./components/ui/dialog";
+import { LanguageSwitch, LocaleProvider, useLocale } from "./locale";
 import { Catalog } from "./Catalog";
 import { Artwork } from "./Artwork";
-import logo from "./logo.svg";
+import logo from "./logo.png";
 import "@fontsource-variable/manrope";
 import "./style.css";
 
@@ -90,29 +91,34 @@ type Result = {
   cancelled?: boolean;
 };
 type Modal = "help" | "scan" | "duplicate" | null;
-const bytes = (n: number) =>
-  n < 1000
-    ? n + " Б"
-    : n < 1e6
-      ? (n / 1e3).toFixed(1) + " КБ"
-      : (n / 1e6).toFixed(2) + " МБ";
-const date = (n: number) =>
-  new Date(n).toLocaleString("ru-RU", {
-    dateStyle: "short",
-    timeStyle: "short",
-  });
-const valid = (s: string) =>
-  /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(s) &&
-  s.split(".").length === 4 &&
-  s.split(".").every((p) => /^(0|[1-9]\d?\d?)$/.test(p) && +p < 256);
-const duration = (t: number) =>
-  t < 1
-    ? "< 1 с"
-    : t < 60
-      ? Math.ceil(t) + " с"
-      : Math.floor(t / 60) + " мин " + Math.floor(t % 60) + " с";
 const empty: Meter = { phase: "Подготовка", percent: 0, speed: 0, eta: null };
 function App() {
+  const { t, language, message } = useLocale();
+  const bytes = (n: number) =>
+    n < 1000
+      ? n + t.byte
+      : n < 1e6
+        ? (n / 1e3).toFixed(1) + t.kb
+        : (n / 1e6).toFixed(2) + t.mb;
+  const date = (n: number) =>
+    new Date(n).toLocaleString(language === "en" ? "en-US" : "ru-RU", {
+      dateStyle: "short",
+      timeStyle: "short",
+    });
+  const valid = (s: string) =>
+    /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(s) &&
+    s.split(".").length === 4 &&
+    s.split(".").every((p) => /^(0|[1-9]\d?\d?)$/.test(p) && +p < 256);
+  const duration = (seconds: number) =>
+    seconds < 1
+      ? t.underSecond
+      : seconds < 60
+        ? Math.ceil(seconds) + t.seconds
+        : Math.floor(seconds / 60) +
+          t.minutes +
+          Math.floor(seconds % 60) +
+          t.seconds;
+
   const [ip, setIp] = useState(""),
     [ping, setPing] = useState<number | null>(null),
     [ready, setReady] = useState(false);
@@ -126,7 +132,8 @@ function App() {
     [reading, setReading] = useState(0);
   const [modal, setModal] = useState<Modal>(null),
     [found, setFound] = useState<string[] | null>(null);
-  const [notice, warn] = useState(""),
+  const [extra, setExtra] = useState(0);
+  const [notice, setNotice] = useState(""),
     [meter, setMeter] = useState(empty);
   const [running, run] = useState(false),
     [stopping, stop] = useState(false);
@@ -144,6 +151,10 @@ function App() {
   const shown = history.filter((f) =>
     (f.name + " " + f.ip).toLowerCase().includes(search.toLowerCase()),
   );
+  function warn(value: string, more = 0) {
+    setNotice(value);
+    setExtra(more);
+  }
   const fail = (e: unknown) => warn(String(e));
   async function add(paths: string[], stay = false) {
     if (!paths.length) return;
@@ -158,11 +169,7 @@ function App() {
         paths,
       });
       const errors = files.filter((f) => f.error);
-      if (errors.length)
-        warn(
-          errors[0].error +
-            (errors.length > 1 ? " (ещё " + (errors.length - 1) + ")" : ""),
-        );
+      if (errors.length) warn(errors[0].error!, errors.length - 1);
       const incoming = files
         .filter((f) => !f.error)
         .map((f) => ({
@@ -258,7 +265,7 @@ function App() {
     try {
       const paths = await open({
         multiple: true,
-        filters: [{ name: "Файлы для BeatPort", extensions: formats }],
+        filters: [{ name: t.files, extensions: formats }],
       });
       if (paths) await add(paths);
     } catch (e) {
@@ -325,28 +332,37 @@ function App() {
       stop(false);
     }
   }
+  function showTransferOrHistory(history: boolean) {
+    setBrowse(false);
+    setPast(history);
+    window.scrollTo(0, 0);
+  }
+
   return (
     <>
       <header>
         <div className="wrap row">
-          <div className="brand">
+          <button
+            type="button"
+            className="brand"
+            aria-label={t.home}
+            onClick={() => showTransferOrHistory(false)}
+          >
             <img src={logo} alt="" />
-            <div>Beat<span>Port</span></div>
-          </div>
+            <span>
+              Beat<span>Port</span>
+            </span>
+          </button>
           <nav>
             {[false, true].map((h, i) => (
               <Button
                 key={i}
                 variant="ghost"
                 aria-pressed={!browse && past === h}
-                onClick={() => {
-                  setBrowse(false);
-                  setPast(h);
-                  window.scrollTo(0, 0);
-                }}
+                onClick={() => showTransferOrHistory(h)}
               >
                 {h ? <History /> : <ArrowUpFromLine />}
-                {h ? "История" : "Передача"}
+                {h ? t.history : t.transfer}
                 {!h && pending.length > 0 && <span>{pending.length}</span>}
               </Button>
             ))}
@@ -360,13 +376,14 @@ function App() {
               }}
             >
               <LayoutGrid />
-              Каталог
+              {t.catalog}
             </Button>
           </nav>
+          <LanguageSwitch />
           <Button
             variant="ghost"
             size="icon"
-            title="Справка"
+            title={t.help}
             onClick={() => setModal("help")}
           >
             <CircleHelp className="size-5" />
@@ -377,7 +394,8 @@ function App() {
         {notice && (
           <div className="row alert">
             <Info />
-            {notice}
+            {message(notice)}
+            {extra > 0 && " (+" + extra + ")"}
             <Button size="icon-sm" variant="ghost" onClick={() => warn("")}>
               <X />
             </Button>
@@ -402,12 +420,12 @@ function App() {
           <>
             <div className="row heading">
               <h2>
-                История отправок <small>{history.length}</small>
+                {t.historyTitle} <small>{history.length}</small>
               </h2>
               <label>
                 <Search />
                 <Input
-                  placeholder="Название или IP"
+                  placeholder={t.searchHistory}
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                 />
@@ -416,11 +434,7 @@ function App() {
             {!shown.length && (
               <div className="empty">
                 <History />
-                <b>
-                  {history.length
-                    ? "Ничего не найдено"
-                    : "Здесь появятся отправленные файлы"}
-                </b>
+                <b>{history.length ? t.noResults : t.emptyHistory}</b>
               </div>
             )}
             {shown.map((f) => (
@@ -437,10 +451,10 @@ function App() {
                 <p>{date(f.date)}</p>
                 <Button
                   variant="ghost"
-                  title="Вернуть в очередь"
+                  title={t.requeue}
                   onClick={() => add([f.path])}
                 >
-                  <RotateCcw /> В очередь
+                  <RotateCcw /> {t.add}
                 </Button>
               </div>
             ))}
@@ -456,14 +470,14 @@ function App() {
                 <p className={ping ? "online" : ""}>
                   <i />
                   {ping
-                    ? "В сети · " + ping + " мс"
+                    ? t.online + ping + t.ms
                     : ip && !valid(ip)
-                      ? "Проверьте IPv4"
-                      : "Нет связи"}
+                      ? t.invalid
+                      : t.offline}
                 </p>
               </div>
               <div className="row address">
-                <label htmlFor="ip">IP консоли</label>
+                <label htmlFor="ip">{t.ip}</label>
                 <Input
                   id="ip"
                   disabled={running}
@@ -473,30 +487,28 @@ function App() {
                   maxLength={15}
                 />
                 <Button variant="secondary" disabled={running} onClick={scan}>
-                  <Radar /> Найти PS4
+                  <Radar /> {t.find}
                 </Button>
               </div>
             </section>
             <section className={"drop " + (drag ? "drag" : "")} onClick={pick}>
               <Artwork />
               <div className="relative">
-                <h1>
-                  {drag ? "Отпустите файлы здесь" : "Перетащите файлы сюда"}
-                </h1>
-                <p>ZIP-карты, мечи, сцены, персонажи и блоки</p>
+                <h1>{drag ? t.release : t.drop}</h1>
+                <p>{t.formats}</p>
                 <Button size="lg">
                   {reading ? (
                     <LoaderCircle className="animate-spin" />
                   ) : (
                     <FolderOpen />
                   )}
-                  {reading ? "Проверка файлов…" : "Выбрать файлы"}
+                  {reading ? t.checking : t.choose}
                 </Button>
               </div>
             </section>
             <div className="row heading">
               <h2>
-                Очередь <small>{queue.length}</small>
+                {t.queue} <small>{queue.length}</small>
               </h2>
               {!!queue.length && (
                 <Button
@@ -514,15 +526,15 @@ function App() {
                   disabled={running && pending.length === queue.length}
                 >
                   <Trash2 />
-                  {running ? "Убрать завершённые" : "Очистить"}
+                  {running ? t.clearFinished : t.clear}
                 </Button>
               )}
             </div>
             {!queue.length && (
               <div className="empty">
                 <Inbox />
-                <b>Очередь пуста</b>
-                <p>Добавьте файлы для отправки на PS4</p>
+                <b>{t.empty}</b>
+                <p>{t.hint}</p>
               </div>
             )}
             {queue.map((f) => {
@@ -552,30 +564,32 @@ function App() {
                     >
                       {busy ? (
                         <>
-                          {stopping ? "Отмена…" : meter.phase} ·{" "}
+                          {stopping ? t.cancelling : message(meter.phase)} ·{" "}
                           {Math.floor(meter.percent)}%
-                          <span>{meter.speed.toFixed(2)} МБ/с</span>
+                          <span>
+                            {meter.speed.toFixed(2)} {t.speed}
+                          </span>
                           <Clock3 />
                           {meter.eta === null ? "—" : duration(meter.eta)}
                         </>
                       ) : done ? (
                         <>
                           <Check />
-                          Отправлено и проверено
+                          {t.sent}
                         </>
                       ) : failed ? (
-                        f.error
+                        message(f.error ?? "")
                       ) : f.state === "cancel" ? (
-                        "Отменено"
+                        t.cancelled
                       ) : (
-                        f.kind + " · В очереди"
+                        message(f.kind) + t.queuedSuffix
                       )}
                     </div>
                   </div>
                   {(failed || f.state === "cancel") && (
                     <Button
                       variant="ghost"
-                      title="Вернуть в очередь"
+                      title={t.requeue}
                       size="icon"
                       onClick={() =>
                         update(f.id, { state: "waiting", error: undefined })
@@ -586,7 +600,7 @@ function App() {
                   )}
                   <Button
                     variant="ghost"
-                    title={busy ? "Отменить передачу" : "Убрать из очереди"}
+                    title={busy ? t.cancel : t.remove}
                     size="icon"
                     disabled={
                       busy && (stopping || meter.phase === "Публикация")
@@ -608,7 +622,8 @@ function App() {
       {!past && !browse && (
         <footer>
           <div className="wrap row">
-            <Files />К отправке <strong>{pending.length}</strong>
+            <Files />
+            {t.pending} <strong>{pending.length}</strong>
             <span>·</span>
             <strong>{bytes(pending.reduce((n, f) => n + f.size, 0))}</strong>
             <Button
@@ -617,7 +632,7 @@ function App() {
               onClick={send}
             >
               {running ? <LoaderCircle className="animate-spin" /> : <Send />}
-              {running ? "Передача…" : "Отправить на PS4"}
+              {running ? t.sending : t.send}
             </Button>
           </div>
         </footer>
@@ -631,40 +646,29 @@ function App() {
         <DialogContent>
           <DialogTitle>
             {modal === "help"
-              ? "Как отправить файлы"
+              ? t.guide
               : modal === "scan"
-                ? "Поиск PS4"
-                : "Отправить ещё раз?"}
+                ? t.scanning
+                : t.repeat}
           </DialogTitle>
           <DialogDescription>
             {modal === "help"
-              ? "Для OrBeats 0.24.0 и GoldHEN FTP"
+              ? t.requirements
               : modal === "scan"
-                ? "Проверяем FTP в локальной сети на порту 2121."
+                ? t.scanHint
                 : duplicate
-                  ? "Файл уже отправлялся на эту консоль."
-                  : "На PS4 уже есть такая карта или модель с этим именем."}
+                  ? t.duplicate
+                  : t.conflict}
           </DialogDescription>
           {modal === "help" ? (
             <div className="help">
+              <p>{t.stepOne}</p>
+              <p>{t.stepTwo}</p>
+              <p>{t.stepThree}</p>
               <p>
-                1. Закройте Beat Saber и OrBeats Manager. Включите FTP в GoldHEN
-                и подключите компьютер и PS4 к одной сети.
+                {t.supported} {formats.map((s) => "." + s).join(", ")}.
               </p>
-              <p>
-                2. Введите IP консоли или нажмите «Найти PS4». Зелёная точка
-                означает, что FTP ответил.
-              </p>
-              <p>
-                3. Добавьте ZIP одной карты (до 100 МБ) или распакованные модели
-                (до 400 МБ). Нажмите «Отправить на PS4».
-              </p>
-              <p>Поддерживаются {formats.map((s) => "." + s).join(", ")}.</p>
-              <p>
-                Прогресс включает обратную проверку. Карты появятся в Solo. Для
-                моделей в OrBeats выберите Models → Installed → Convert for the
-                PS4.
-              </p>
+              <p>{t.after}</p>
             </div>
           ) : modal === "scan" ? (
             found === null ? (
@@ -686,8 +690,8 @@ function App() {
               ))
             ) : (
               <>
-                Консоль не найдена. Проверьте FTP или введите IP вручную.
-                <Button onClick={scan}>Повторить поиск</Button>
+                {t.notFound}
+                <Button onClick={scan}>{t.retryScan}</Button>
               </>
             )
           ) : (
@@ -696,15 +700,12 @@ function App() {
               <p>
                 {ip} {duplicate && " · " + date(duplicate.date)}
               </p>
-              <p>
-                Карта, которая уже есть в индексе, не будет добавлена второй
-                раз. Модель с другим содержимым останется без изменений.
-              </p>
+              <p>{t.repeatHint}</p>
               <div className="row justify-end">
                 <Button variant="secondary" onClick={() => close()}>
-                  Пропустить
+                  {t.skip}
                 </Button>
-                <Button onClick={() => close(true)}>Отправить ещё раз</Button>
+                <Button onClick={() => close(true)}>{t.resend}</Button>
               </div>
             </>
           )}
@@ -713,4 +714,8 @@ function App() {
     </>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(
+  <LocaleProvider>
+    <App />
+  </LocaleProvider>,
+);

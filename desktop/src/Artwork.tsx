@@ -1,137 +1,91 @@
 import { memo } from "react";
+import blueNote from "./note-blue.webp";
+import redNote from "./note-red.webp";
+import splitNote from "./note-split.webp";
 
-function Beat({
-  id,
-  x,
-  y,
-  angle,
-  scale,
-  light,
-  base,
-  shade,
-}: {
-  id: string;
-  x: number;
-  y: number;
-  angle: number;
-  scale: number;
-  light: string;
-  base: string;
-  shade: string;
-}) {
+function Sparks() {
   return (
-    <g transform={`translate(${x} ${y}) rotate(${angle}) scale(${scale})`}>
-      <defs>
-        <linearGradient id={id} x2="0.75" y2="1">
-          <stop stopColor={light} />
-          <stop offset=".44" stopColor={base} />
-          <stop offset="1" stopColor={shade} />
-        </linearGradient>
-        <linearGradient id={id + "s"} x2="0" y2="1">
-          <stop stopColor={base} />
-          <stop offset=".94" stopColor={shade} />
-        </linearGradient>
-      </defs>
-      <g stroke={light} strokeWidth="1.25" strokeLinejoin="round">
-        <path
-          d="M-50 -43 L-26 -63 Q-22 -66 -16 -66 H65 Q74 -66 74 -56 V21 Q74 29 69 34 L49 51 H-47Z"
-          fill={`url(#${id}s)`}
-        />
-        <path
-          d="M-49 -46 L-27 -63 Q-22 -66 -16 -66 H66 Q70 -66 72 -63 L49 -44Z"
-          fill={light}
-          opacity=".68"
-        />
-        <rect
-          x="-52"
-          y="-49"
-          width="104"
-          height="104"
-          rx="13"
-          fill={`url(#${id})`}
-          strokeWidth="2"
-        />
-        <rect
-          x="-47"
-          y="-44"
-          width="94"
-          height="94"
-          rx="10"
-          fill="none"
-          stroke="white"
-          opacity=".34"
-        />
-      </g>
-      <path
-        d="M-31 -26 Q-33 -31 -27 -31 H27 Q33 -31 31 -26 L3 7 Q0 10 -3 7Z"
-        fill="white"
-        style={{ filter: "drop-shadow(0 0 7px white)" }}
-      />
+    <g transform="translate(368 116)" fill="#d2f6ff">
+      {Array.from({ length: 35 }, (_, i) => {
+        const angle = (i % 2) * 180 - 82 + ((i * 127.23) % 53);
+        const radius = 7 + ((i * 17) % 61);
+        const length = 4 + ((i * 43) % 27);
+        const width = 0.25 + (i % 5) * 0.11;
+        return (
+          <path
+            key={i}
+            transform={`rotate(${angle}) translate(${radius} ${(i % 15) - 7})`}
+            d={`M0 0 Q0 -${width} 2 -${width} L${length} 0 L2 ${width} Q0 ${width} 0 0`}
+            opacity={0.32 + (i % 6) / 10}
+          />
+        );
+      })}
     </g>
   );
 }
 
 export const Artwork = memo(function Artwork() {
   return (
-    <svg className="art" viewBox="0 0 540 240" aria-hidden>
-      <defs>
-        <linearGradient id="wave">
-          <stop stopColor="#8547ff" stopOpacity="0" />
-          <stop offset=".36" stopColor="#bb82ff" />
-          <stop offset=".67" stopColor="#7b67ff" />
-          <stop offset="1" stopColor="#53dfff" />
-        </linearGradient>
-      </defs>
-      {Array.from({ length: 25 }, (_, i) => (
-        <path
-          key={i}
-          d={`M0 ${130 + i * 3} C145 ${-94 + i * 8} 249 ${385 - i * 7} 550 ${20 + i * 3}`}
-          stroke="url(#wave)"
-          fill="none"
-          opacity={0.65 - i * 0.018}
-          strokeWidth={i % 8 === 0 ? 1.6 : 0.8}
+    <div className="art" aria-hidden>
+      <svg preserveAspectRatio="none" viewBox="0 0 540 240">
+        <defs>
+          <linearGradient id="wave">
+            <stop stopColor="#ff314b" stopOpacity="0" />
+            <stop offset=".32" stopColor="#ff455c" />
+            <stop offset=".58" stopColor="#d0edff" />
+            <stop offset=".74" stopColor="#129dff" />
+            <stop offset="1" stopColor="#6cdfff" />
+          </linearGradient>
+        </defs>
+        {Array.from({ length: 16 }, (_, i) => (
+          <path
+            key={i}
+            d={`M0 ${118 + i * 4} C160 ${-36 + i * 8} 275 ${350 - i * 6} 550 ${26 + i * 5}`}
+            stroke="url(#wave)"
+            fill="none"
+            opacity={0.58 - i * 0.026}
+            strokeWidth={i % 7 === 0 ? 1.6 : 0.8}
+          />
+        ))}
+      </svg>
+      <svg viewBox="0 0 540 240">
+        <defs>
+          <radialGradient id="mist">
+            <stop stopColor="#e7fdff" stopOpacity=".92" />
+            <stop offset=".13" stopColor="#9aeaff" stopOpacity=".47" />
+            <stop offset=".48" stopColor="#129dff" stopOpacity=".09" />
+            <stop offset="1" stopColor="#158aff" stopOpacity="0" />
+          </radialGradient>
+          <filter id="beamGlow" x="-80%" y="-30%" width="260%" height="160%">
+            <feGaussianBlur stdDeviation="3.2" />
+          </filter>
+          <path id="beam" d="M426 -12L307 252" />
+        </defs>
+        <image href={splitNote} x="219" y="12" width="324" height="216" />
+        <image
+          href={blueNote}
+          x="-34"
+          y="-34"
+          width="68"
+          height="68"
+          transform="translate(79 155) rotate(-17)"
         />
-      ))}
-      {Array.from({ length: 90 }, (_, i) => (
-        <circle
-          key={i}
-          cx={58 + ((i * 103) % 485)}
-          cy={(i * i * 31) % 237}
-          r={(i % 4) * 0.44 + 0.35}
-          opacity={0.3 + (i % 5) * 0.12}
-          fill={i % 2 ? "#95ccff" : "#e6beff"}
+        <image
+          href={redNote}
+          x="-58"
+          y="-58"
+          width="116"
+          height="116"
+          transform="translate(181 135) rotate(-12)"
         />
-      ))}
-      <Beat
-        id="pink"
-        x={162}
-        y={146}
-        scale={0.53}
-        angle={-24}
-        light="#ffb5eb"
-        base="#f340a5"
-        shade="#780950"
-      />
-      <Beat
-        id="aqua"
-        x={421}
-        y={135}
-        scale={0.74}
-        angle={68}
-        light="#acffff"
-        base="#00bcef"
-        shade="#003881"
-      />
-      <Beat
-        id="violet"
-        x={278}
-        y={111}
-        scale={1.08}
-        angle={13}
-        light="#e0baff"
-        base="#914cff"
-        shade="#350989"
-      />
-    </svg>
+        <ellipse cx="368" cy="116" rx="43" ry="48" fill="url(#mist)" />
+        <Sparks />
+        <g stroke="#48dfff">
+          <use href="#beam" strokeWidth="10" filter="url(#beamGlow)" />
+          <use href="#beam" strokeWidth="5" />
+          <use href="#beam" stroke="white" strokeWidth="2.7" />
+        </g>
+      </svg>
+    </div>
   );
 });

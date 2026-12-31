@@ -1,6 +1,6 @@
+import { useLocale } from "./locale";
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { open } from "@tauri-apps/plugin-dialog";
 import {
   Music2,
   Swords,
@@ -14,7 +14,6 @@ import {
   ArrowRight,
   Download,
   Check,
-  FolderOpen,
   LoaderCircle,
   ChevronLeft,
   ChevronRight,
@@ -67,8 +66,9 @@ function readSaved(): Saved {
 }
 const count = 20;
 function Skeletons() {
+  const { t } = useLocale();
   return (
-    <div className="shelf" aria-label="Загрузка каталога">
+    <div className="shelf" aria-label={t.loadingCatalog}>
       {Array.from({ length: 8 }, (_, i) => (
         <div className="placeholder" key={i}>
           <div />
@@ -80,6 +80,7 @@ function Skeletons() {
   );
 }
 export function Catalog({ ip, history, pending, go, add }: Props) {
+  const { t, message } = useLocale();
   const [category, choose] = useState<Category>("maps");
   const [query, search] = useState(""),
     [page, turn] = useState(1),
@@ -198,20 +199,11 @@ export function Catalog({ ip, history, pending, go, add }: Props) {
     try {
       let path = saved[a.id]?.path;
       if (!path) {
-        const url = maps
-          ? await open({
-              title: "Выберите свой ZIP этой карты",
-              filters: [{ name: "Карта Beat Saber", extensions: ["zip"] }],
-            })
-          : a.url;
-        if (!url) {
-          if (maps) return;
-          throw Error("Нет ссылки на файл");
-        }
+        if (!a.url) throw Error("Нет ссылки на файл");
         path = await invoke<string>("acquire", {
           id: a.id,
           title: a.title || a.id,
-          url,
+          url: a.url,
           size: a.size || 0,
         });
       }
@@ -245,7 +237,7 @@ export function Catalog({ ip, history, pending, go, add }: Props) {
       <Button
         variant="secondary"
         size="icon-sm"
-        title="Назад"
+        title={t.back}
         disabled={current <= 1}
         onClick={() => move(current - 1)}
       >
@@ -255,7 +247,7 @@ export function Catalog({ ip, history, pending, go, add }: Props) {
       <Button
         variant="secondary"
         size="icon-sm"
-        title="Далее"
+        title={t.next}
         disabled={current >= pages}
         onClick={() => move(current + 1)}
       >
@@ -273,10 +265,10 @@ export function Catalog({ ip, history, pending, go, add }: Props) {
   };
   return (
     <section className="catalog">
-      {errors.storage && <div className="alert">{errors.storage}</div>}
+      {errors.storage && <div className="alert">{message(errors.storage)}</div>}
       <div className="row catalogTitle">
         <h2>
-          Каталог{" "}
+          {t.catalog}{" "}
           <small>
             {maps
               ? "BeatSaver"
@@ -288,7 +280,7 @@ export function Catalog({ ip, history, pending, go, add }: Props) {
           </small>
         </h2>
         <Button variant="secondary" size="sm" onClick={go}>
-          К передаче · {pending.length}
+          {t.go} {pending.length}
           <ArrowRight />
         </Button>
       </div>
@@ -309,7 +301,7 @@ export function Catalog({ ip, history, pending, go, add }: Props) {
             }}
           >
             <Symbol />
-            {label}
+            {message(label)}
           </button>
         ))}
       </div>
@@ -317,13 +309,9 @@ export function Catalog({ ip, history, pending, go, add }: Props) {
         <div className="hub">
           <Orbit size={42} />
           <h2>VRoid Hub</h2>
-          <p>
-            Войдите в открывшемся окне и выберите доступную для скачивания
-            модель. После принятия условий автора файл VRM попадёт в characters
-            и в очередь.
-          </p>
+          <p>{t.vroid}</p>
           <Button disabled={opening} onClick={launch}>
-            {failure ? "Повторить загрузку" : "Открыть VRoid Hub"}
+            {failure ? t.retry : t.openHub}
             <ArrowRight />
           </Button>
           {(failure || opening) && <Skeletons />}
@@ -334,9 +322,7 @@ export function Catalog({ ip, history, pending, go, add }: Props) {
             <label>
               <Search />
               <Input
-                placeholder={
-                  maps ? "Песня, исполнитель или маппер" : "Поиск по каталогу"
-                }
+                placeholder={maps ? t.searchMap : t.searchCatalog}
                 value={query}
                 onChange={(e) => {
                   search(e.target.value);
@@ -346,57 +332,57 @@ export function Catalog({ ip, history, pending, go, add }: Props) {
             </label>
             {!library && (maps || mods) && (
               <select
-                aria-label="Сортировка"
+                aria-label={t.sort}
                 value={sort}
                 onChange={(e) => {
                   order(e.target.value);
                   turn(1);
                 }}
               >
-                <option value="Latest">Сначала новые</option>
+                <option value="Latest">{t.latest}</option>
                 {maps ? (
                   <>
-                    <option value="Rating">По рейтингу</option>
-                    <option value="Relevance">По релевантности</option>
+                    <option value="Rating">{t.rating}</option>
+                    <option value="Relevance">{t.relevance}</option>
                   </>
                 ) : (
                   <>
-                    <option value="Name">По названию</option>
-                    <option value="Size">По размеру</option>
+                    <option value="Name">{t.name}</option>
+                    <option value="Size">{t.size}</option>
                   </>
                 )}
               </select>
             )}
             {maps && !library && (
               <select
-                aria-label="Рейтинг"
+                aria-label={t.rank}
                 value={ranked}
                 onChange={(e) => {
                   rank(e.target.value);
                   turn(1);
                 }}
               >
-                <option value="">Все карты</option>
-                <option value="true">Рейтинговые</option>
+                <option value="">{t.allMaps}</option>
+                <option value="true">{t.ranked}</option>
               </select>
             )}
             <select
-              aria-label="Статус"
+              aria-label={t.status}
               value={status}
               onChange={(e) => {
                 filter(e.target.value);
                 turn(1);
               }}
             >
-              <option value="">Все статусы</option>
-              <option value="new">Новые</option>
-              <option value="saved">На ПК</option>
-              <option value="installed">Установлены</option>
+              <option value="">{t.all}</option>
+              <option value="new">{t.new}</option>
+              <option value="saved">{t.saved}</option>
+              <option value="installed">{t.installed}</option>
             </select>
             <Button
               variant="secondary"
               size="icon"
-              title="Обновить"
+              title={t.refresh}
               onClick={refresh}
             >
               <RefreshCw />
@@ -404,18 +390,17 @@ export function Catalog({ ip, history, pending, go, add }: Props) {
           </div>
           <div className="row summary">
             <span>
-              {maps ? "Выберите свой ZIP для карточки карты. " : ""}
-              {!local && status ? "Статус на этой странице. " : ""}
-              {ip ? "PS4 · " + ip : "Для отметок укажите IP в «Передаче»"}
+              {!local && status ? t.pageStatus : ""}
+              {ip ? "PS4 · " + ip : t.ipHint}
             </span>
             {results && pager}
           </div>
           {failure && (
             <div className="row alert">
-              Не удалось подключиться к каталогу.
+              {t.failure}
               <Button variant="secondary" onClick={refresh}>
                 <RefreshCw />
-                Повторить загрузку
+                {t.retry}
               </Button>
             </div>
           )}
@@ -424,7 +409,7 @@ export function Catalog({ ip, history, pending, go, add }: Props) {
           ) : !items.length ? (
             <div className="hub">
               <Search />
-              Ничего не найдено. Измените запрос или фильтры.
+              {t.noMatches}
             </div>
           ) : (
             <>
@@ -448,10 +433,10 @@ export function Catalog({ ip, history, pending, go, add }: Props) {
                         {done ? (
                           <b>
                             <Check />
-                            Установлено
+                            {t.installedBadge}
                           </b>
                         ) : saved[a.id] ? (
-                          <b>На ПК</b>
+                          <b>{t.saved}</b>
                         ) : null}
                         <span>
                           {maps
@@ -459,8 +444,8 @@ export function Catalog({ ip, history, pending, go, add }: Props) {
                               ":" +
                               String(a.duration % 60).padStart(2, "0")
                             : a.size < 100000
-                              ? Math.ceil(a.size / 1000) + " КБ"
-                              : (a.size / 1e6).toFixed(2) + " МБ"}
+                              ? Math.ceil(a.size / 1000) + t.kb
+                              : (a.size / 1e6).toFixed(2) + t.mb}
                         </span>
                       </div>
                       <div className="assetInfo">
@@ -476,7 +461,9 @@ export function Catalog({ ip, history, pending, go, add }: Props) {
                             {a.tags.join(" · ")}
                           </p>
                         )}
-                        {errors[a.id] && <div role="alert">{errors[a.id]}</div>}
+                        {errors[a.id] && (
+                          <div role="alert">{message(errors[a.id])}</div>
+                        )}
                         <Button
                           size="sm"
                           variant={saved[a.id] ? "secondary" : "default"}
@@ -489,20 +476,16 @@ export function Catalog({ ip, history, pending, go, add }: Props) {
                             <Check />
                           ) : saved[a.id] ? (
                             <Plus />
-                          ) : maps ? (
-                            <FolderOpen />
                           ) : (
                             <Download />
                           )}
                           {loading
-                            ? "Загрузка…"
+                            ? t.loading
                             : queued
-                              ? "В очереди"
+                              ? t.queued
                               : saved[a.id]
-                                ? "В очередь"
-                                : maps
-                                  ? "Выбрать ZIP"
-                                  : "Скачать в очередь"}
+                                ? t.add
+                                : t.download}
                         </Button>
                       </div>
                     </article>

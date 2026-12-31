@@ -6,9 +6,9 @@
   display: flex;
   gap: 4px;
   margin: 18px 0;
-  background: #171820;
+  background: #0c192a;
   padding: 5px;
-  border: 1px solid #292a35;
+  border: 1px solid #22364e;
   border-radius: 14px;
 }
 .categories button {
@@ -18,13 +18,13 @@
   align-items: center;
   font-size: 13px;
   flex: auto;
-  color: #adaec3;
+  color: #b6c9df;
   padding: 10px 4px;
 }
 .categories button:hover,
 .categories button[aria-pressed="true"] {
-  background: #302843;
-  color: #cbbaff;
+  background: #153958;
+  color: #88d8ff;
 }
 .categories svg,
 .tools label svg {
@@ -39,7 +39,7 @@
   position: absolute;
   left: 11px;
   top: 10px;
-  color: #a8aaba;
+  color: #a3b8d0;
 }
 .tools input {
   padding-left: 36px;
@@ -47,8 +47,8 @@
 .tools select {
   height: 36px;
   font-size: 13px;
-  background: #1c1d26;
-  border: 1px solid #383945;
+  background: #101f32;
+  border: 1px solid #314862;
   border-radius: 9px;
   padding: 0 7px;
   cursor: pointer;
@@ -56,7 +56,7 @@
 .summary,
 .pages {
   font-size: 12px;
-  color: #a8aaba;
+  color: #a3b8d0;
   min-height: 32px;
   margin: 12px 0;
 }
@@ -72,8 +72,8 @@
 }
 .shelf article,
 .placeholder {
-  background: #1b1c25;
-  border: 1px solid #30313d;
+  background: #0d1b2e;
+  border: 1px solid #243a53;
   border-radius: 16px;
   overflow: hidden;
   display: flex;
@@ -84,10 +84,10 @@
 .placeholder div {
   position: relative;
   aspect-ratio: 1.55;
-  background: radial-gradient(ellipse at bottom, #34294c, #13141c);
+  background: radial-gradient(ellipse at bottom, #144b7b, #081423);
   display: grid;
   place-items: center;
-  color: #a88bee;
+  color: #66bfff;
 }
 .cover img {
   position: absolute;
@@ -98,7 +98,7 @@
 .cover b,
 .cover span {
   position: absolute;
-  background: #11121bdd;
+  background: #081221dd;
   color: white;
   font-size: 11px;
   padding: 4px 8px;
@@ -121,8 +121,8 @@
   height: 14px;
 }
 .shelf .owned {
-  background: #121319;
-  border-color: #262730;
+  background: #081425;
+  border-color: #1d3550;
 }
 .owned img,
 .owned .assetInfo > p,
@@ -146,12 +146,12 @@
   font-weight: 800;
 }
 .assetInfo p {
-  color: #acadc0;
+  color: #abc0d7;
   font-size: 12px;
   margin-top: 3px;
 }
 .assetInfo .tags {
-  color: #bfa8ff;
+  color: #75caff;
 }
 .assetInfo button {
   width: 100%;
@@ -171,7 +171,7 @@
 }
 .placeholder div,
 .placeholder i {
-  background: #272934;
+  background: #1b3049;
   animation: pulse 1.5s ease-in-out infinite alternate;
 }
 .placeholder i {
@@ -194,12 +194,12 @@
   align-items: center;
   gap: 17px;
   padding: 50px 0;
-  color: #baaff1;
+  color: #96d6ff;
   text-align: center;
 }
 .hub p {
   max-width: 480px;
-  color: #bbbccd;
+  color: #b8cee5;
 }
 .hub .shelf {
   width: 100%;

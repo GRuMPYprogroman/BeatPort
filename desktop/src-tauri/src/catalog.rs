@@ -1,5 +1,6 @@
 use super::*;
 use reqwest::{blocking::Client, Url};
+use std::io::Seek;
 use tauri::webview::DownloadEvent;
 
 fn client(seconds: u64) -> Result<Client> {
@@ -94,7 +95,14 @@ fn list(source: &str, page: u32, query: &str, sort: &str, ranked: &str) -> Resul
             pages = data["info"]["pages"].as_u64().ok_or(invalid)?;
             for a in data["docs"].as_array().ok_or(invalid)? {
                 let m = &a["metadata"];
-                let v = &a["versions"][0];
+                let Some(v) = a["versions"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .find(|v| v["state"] == "Published" && v["downloadURL"].is_string())
+                else {
+                    continue;
+                };
                 let mut tags = vec![];
                 for d in v["diffs"].as_array().into_iter().flatten() {
                     if !tags.contains(&d["difficulty"]) {
@@ -104,7 +112,7 @@ fn list(source: &str, page: u32, query: &str, sort: &str, ranked: &str) -> Resul
                 items.push(json!({
                     "id": format!("bs-{}",a["id"].as_str().ok_or(invalid)?),
                     "type":"maps", "title":m["songName"], "author":m["songAuthorName"],
-                    "mapper":m["levelAuthorName"], "image":v["coverURL"],
+                    "mapper":m["levelAuthorName"], "image":v["coverURL"], "url":v["downloadURL"],
                     "bpm":m["bpm"], "duration":m["duration"], "tags":tags
                 }));
             }
@@ -140,7 +148,7 @@ fn save(
     ext: &str,
     id: &str,
     title: &str,
-    size: u64,
+    size: Option<u64>,
 ) -> Result<String> {
     if !id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') || id.len() > 32 {
         return Err("Некорректный ID".into());
@@ -156,16 +164,24 @@ fn save(
     } else {
         400_000_000
     };
-    if size == 0 || size > limit {
+    let max = size.unwrap_or(limit);
+    if max == 0 || max > limit {
         return Err("Недопустимый размер файла".into());
     }
     let mut tmp = tempfile::Builder::new()
         .suffix(&format!(".{ext}"))
         .tempfile_in(path.parent().unwrap())
         .map_err(err)?;
-    let n = io::copy(&mut (&mut input).take(size + 1), &mut tmp).map_err(err)?;
-    if n != size {
+    let n = io::copy(&mut (&mut input).take(max + 1), &mut tmp).map_err(err)?;
+    if n == 0 || n > limit || size.is_some_and(|expected| n != expected) {
         return Err("Размер файла не совпал. Повторите загрузку.".into());
+    }
+    if ext == "zip" {
+        tmp.rewind().map_err(err)?;
+        let mut signature = [0; 4];
+        if tmp.read_exact(&mut signature).is_err() || &signature != b"PK\x03\x04" {
+            return Err("BeatSaver не вернул ZIP-архив карты.".into());
+        }
     }
     if let Err(e) = tmp.persist_noclobber(&path) {
         if e.error.kind() != io::ErrorKind::AlreadyExists {
@@ -181,41 +197,51 @@ fn save(
     }
     Ok(path.to_string_lossy().into_owned())
 }
+fn destination(id: &str, url: &Url) -> Result<(&'static str, &'static str)> {
+    if url.scheme() != "https"
+        || url.port().is_some()
+        || !url.username().is_empty()
+        || url.password().is_some()
+    {
+        return Err("Недопустимый адрес".into());
+    }
+    if id.starts_with("bs-") {
+        let hash = url
+            .path()
+            .strip_prefix('/')
+            .and_then(|p| p.strip_suffix(".zip"));
+        if matches!(
+            url.host_str(),
+            Some("r2cdn.beatsaver.com" | "cdn.beatsaver.com")
+        ) && hash.is_some_and(|h| h.len() == 40 && h.bytes().all(|b| b.is_ascii_hexdigit()))
+        {
+            return Ok(("maps", "zip"));
+        }
+        return Err("Недопустимая ссылка на карту BeatSaver".into());
+    }
+    if !url.path().starts_with("/files/") {
+        return Err("Недопустимый адрес".into());
+    }
+    let ext = url
+        .path()
+        .rsplit('.')
+        .next()
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    match (url.host_str(), ext.as_str()) {
+        (Some("beatmods.com"), "saber") => Ok(("sabers", "saber")),
+        (Some("beatmods.com"), "plat") => Ok(("stages", "plat")),
+        (Some("beatmods.com"), "avatar") => Ok(("characters", "avatar")),
+        (Some("beatmods.com"), "bloq") => Ok(("notes", "bloq")),
+        (Some("cdn.reepresets.beatleader.com"), "reesaber") => Ok(("sabers", "reesaber")),
+        _ => Err("Источник или формат не поддерживается".into()),
+    }
+}
 #[tauri::command]
 pub async fn acquire(id: String, title: String, url: String, size: u64) -> Result<String> {
     blocking(move || {
-        if id.starts_with("bs-") {
-            let meta = describe(&url)?;
-            if meta["kind"] != "Карта" {
-                return Err("Выберите ZIP карты".into());
-            }
-            return save(
-                &folder("maps")?,
-                fs::File::open(&url).map_err(err)?,
-                "zip",
-                &id,
-                &title,
-                meta["size"].as_u64().unwrap(),
-            );
-        }
         let url = Url::parse(&url).map_err(err)?;
-        let ext = url
-            .path()
-            .rsplit('.')
-            .next()
-            .unwrap_or("")
-            .to_ascii_lowercase();
-        let dir = match (url.host_str(), ext.as_str()) {
-            (Some("beatmods.com"), "saber") => "sabers",
-            (Some("beatmods.com"), "plat") => "stages",
-            (Some("beatmods.com"), "avatar") => "characters",
-            (Some("beatmods.com"), "bloq") => "notes",
-            (Some("cdn.reepresets.beatleader.com"), "reesaber") => "sabers",
-            _ => return Err("Источник или формат не поддерживается".into()),
-        };
-        if url.scheme() != "https" || url.port().is_some() || !url.path().starts_with("/files/") {
-            return Err("Недопустимый адрес".into());
-        }
+        let (dir, ext) = destination(&id, &url)?;
         let r = client(180)?
             .get(url)
             .send()
@@ -224,7 +250,12 @@ pub async fn acquire(id: String, title: String, url: String, size: u64) -> Resul
         if !r.status().is_success() {
             return Err("Источник перенаправил запрос".into());
         }
-        save(&folder(dir)?, r, &ext, &id, &title, size)
+        let expected = if ext == "zip" {
+            r.content_length()
+        } else {
+            Some(size)
+        };
+        save(&folder(dir)?, r, ext, &id, &title, expected)
     })
     .await
 }
@@ -299,9 +330,39 @@ pub async fn vroid(app: AppHandle) -> Result<()> {
 mod tests {
     use super::*;
     #[test]
+    fn maps_only_use_beatsaver_zip_links() {
+        let hash = "a".repeat(40);
+        let check = |url: &str| destination("bs-123", &Url::parse(url).unwrap());
+        let link = format!("https://r2cdn.beatsaver.com/{hash}.zip");
+        assert_eq!(check(&link).unwrap(), ("maps", "zip"));
+        assert!(check(&link.replace("https:", "http:")).is_err());
+        assert!(check(&link.replace("beatsaver.com", "beatsaver.com.example.org")).is_err());
+        assert!(check(&link.replace(".zip", ".exe")).is_err());
+        assert!(check("file:///C:/maps/local.zip").is_err());
+        assert!(check("https://beatmods.com/files/test.saber").is_err());
+        assert!(destination("bm-123", &Url::parse(&link).unwrap()).is_err());
+    }
+
+    #[test]
+    fn maps_check_signature_and_size_even_without_content_length() {
+        let dir = tempfile::tempdir().unwrap();
+        let write = |bytes: &[u8], size| save(dir.path(), bytes, "zip", "bs-123", "Test", size);
+        let bytes = b"PK\x03\x04test";
+        assert!(write(b"<html>error</html>", None).is_err());
+        assert!(write(b"", None).is_err());
+        assert!(write(bytes, Some(100_000_001)).is_err());
+        assert!(write(bytes, Some(9)).is_err());
+        assert_eq!(dir.path().read_dir().unwrap().count(), 0);
+        let path = write(bytes, None).unwrap();
+        assert_eq!(path, write(bytes, Some(8)).unwrap());
+        assert_eq!(describe(&path).unwrap()["kind"], "Карта");
+        assert_eq!(fs::read(path).unwrap(), bytes);
+    }
+
+    #[test]
     fn save_checks_size_and_preserves_existing_files() {
         let dir = tempfile::tempdir().unwrap();
-        let write = |bytes: &[u8]| save(dir.path(), bytes, "saber", "bm-123", "../Test", 3);
+        let write = |bytes: &[u8]| save(dir.path(), bytes, "saber", "bm-123", "../Test", Some(3));
         assert!(write(b"ab").is_err());
         assert!(write(b"abcd").is_err());
         assert_eq!(dir.path().read_dir().unwrap().count(), 0);
@@ -316,7 +377,16 @@ mod tests {
         for source in ["maps", "ree", "mods"] {
             let data = list(source, 1, "", "Latest", "").unwrap();
             let items = data["items"].as_array().unwrap();
-            if source != "maps" {
+            assert!(!items.is_empty());
+            if source == "maps" {
+                for item in items {
+                    let url = Url::parse(item["url"].as_str().unwrap()).unwrap();
+                    assert_eq!(
+                        destination(item["id"].as_str().unwrap(), &url).unwrap(),
+                        ("maps", "zip")
+                    );
+                }
+            } else {
                 let asset = items
                     .iter()
                     .find(|item| source == "ree" || item["type"] == "saber_saber")
@@ -336,12 +406,11 @@ mod tests {
                     ext,
                     asset["id"].as_str().unwrap(),
                     "Test",
-                    asset["size"].as_u64().unwrap(),
+                    asset["size"].as_u64(),
                 )
                 .unwrap();
                 assert_eq!(describe(&path).unwrap()["size"], asset["size"]);
             }
-            assert!(!items.is_empty());
         }
     }
 }
