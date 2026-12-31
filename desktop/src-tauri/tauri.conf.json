@@ -1,6 +1,6 @@
 {
   "productName": "BeatPort",
-  "version": "1.1.5",
+  "version": "1.1.6",
   "identifier": "local.orbeats.desktop",
   "build": {
     "frontendDist": "../dist",
