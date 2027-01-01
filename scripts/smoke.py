@@ -30,3 +30,13 @@ with tempfile.TemporaryDirectory() as tmp:
     hashes = {f.name: hashlib.sha256(f.read_bytes()).hexdigest() for f in files}
     print(worker, hashes)
     assert hashes == json.loads(Path("scripts/silent.json").read_text()), hashes
+
+    preset = base / "sabers" / "Проверка.json"
+    preset.parent.mkdir()
+    preset.write_bytes(b'{"Modules":[{"ModuleId":"reezonate.simple-trail","Config":{}}]}')
+    result = subprocess.run([worker, "--cli"], cwd=base, input=b"2\n\n", capture_output=True, timeout=30)
+    assert result.returncode == 0, result
+    model = next((base / "local").rglob("*.bsm"))
+    assert model.read_bytes().startswith(b"BSM2")
+    assert model.with_suffix(".json").read_bytes() == preset.read_bytes()
+    assert json.loads(model.with_suffix(".info").read_bytes())["name"] == preset.stem

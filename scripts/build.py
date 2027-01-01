@@ -29,6 +29,7 @@ def compile_file(path):
     return obj
 
 sources = [p for p in Path("app/core").glob("*.cpp") if p.name != "clock.cpp"]
+sources.extend(Path("app/third_party/meshoptimizer").glob("*.cpp"))
 sources.extend(map(Path, ["app/host/platform_host.cpp", "local.cpp", "app/third_party/build.c", "app/third_party/miniz.c"]))
 with ThreadPoolExecutor(max_workers=4) as pool:
     objects = list(pool.map(compile_file, sources))

@@ -26,9 +26,9 @@ Desktop quick start
 5. Review the queue and click Send to PS4. Each file is read back and checked
    with SHA-256. Cancellation may wait for conversion or an FTP response and
    is disabled while publishing. Wait for Sent and verified, then turn off FTP.
-6. Find maps under Beat Saber > Solo > custom songs. For each model, open
-   OrBeats > Models > category > Installed > model > Convert for the PS4.
-   Close OrBeats and select it under Beat Saber > Mods > Custom Models.
+6. Find maps under Beat Saber > Solo > custom songs. BeatPort converts models
+   on your computer before transfer. Select them directly in Beat Saber >
+   Mods > Custom Models. Some effects and animations may be omitted.
 
 History records successful transfers by IP and file hash. Installed reflects
 that record, even if a file was later deleted or a model was never converted.
@@ -64,7 +64,7 @@ before the extension. Check for case-insensitive collisions including .bsm,
 Launch START.cmd. With both maps and models present, Enter selects both,
 2 selects models only and 3 selects maps only. At the IP prompt, press Enter
 to build a trial under local without FTP. This creates a fresh library and
-copies models without converting them. Never overwrite your PS4 library with it.
+converts models locally. Never overwrite your PS4 library with it.
 
 For a real transfer, enter the console IP, review the plan and type YES to
 write. Any other answer cancels. Maps are processed first. Models-only mode

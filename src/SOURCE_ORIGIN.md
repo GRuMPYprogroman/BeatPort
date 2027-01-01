@@ -30,3 +30,5 @@ Their licences are in `app/licenses/` and `plugin/third_party/`.
 
 No game files, songs, personal settings, console backups or compiled programs are included. `app/tests/sample-map` and
 `app/tests/tone.mp3` were made for this project.
+
+The offline model converter uses the model and Unity sources, bcdec and meshoptimizer from [OrBeats v0.26.0](https://github.com/Wkrotik/OrBeats/tree/b4ee0341e675c1ff9848dd5499c5ea05f8fe71c6/app).

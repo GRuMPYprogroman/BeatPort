@@ -38,16 +38,21 @@ class Meter:
         self.locked = False
         self.rate = self.sample = 0
         self.stage = None
+        self.parts = []
 
     def remember(self, path):
         self.stage = path
+        if path.endswith(".part"):
+            self.parts.append(path)
 
     def cleanup(self, ip, tmp):
         if not self.stage or self.locked:
             return
         with core.connect(ip) as f:
             if self.stage.endswith(".part"):
-                f.delete(self.stage)
+                for part in self.parts:
+                    with contextlib.suppress(*core.ftplib.all_errors):
+                        f.delete(part)
                 return
             f.cwd(self.stage)
             folder = tmp / core.SONGS[1:]
@@ -90,29 +95,17 @@ def model(ip, path, repeat, meter):
         modules = obj.get("Modules") if isinstance(obj, dict) else None
         core.check(isinstance(modules, list) and modules, "Нужен JSON с модулями ReeSabers.")
     name = core.model_stem(path.stem) + ext
+    files = core.convert_model(path.parent, path, name, move_snapshot=True)
+    meter("Подключение")
     with core.connect(ip) as f:
-        plan = core.plan_models(f, {kind: [(path, name)]})
-        if plan:
-            meter.begin(path.stat().st_size)
-            core.publish_models(f, plan)
-            return
-        if not repeat and name in core.names(f):
+        if not core.publish_model(f, kind, files, repeat, meter):
             raise Duplicate()
-        core.check(repeat and name in core.names(f), "Имя занято на PS4. Переименуйте файл.")
-        resend(f, core.MODELS + "/" + kind, [(path, name)], meter)
 
 
 def resend(f, directory, files, meter, index=None):
     meter("Сверка с PS4")
     for path, name in files:
-        digest = hashlib.sha256()
-        def verify(chunk):
-            meter.check_cancel()
-            digest.update(chunk)
-        f.retrbinary("RETR " + name, verify, 65536)
-        with path.open("rb") as src:
-            expected = hashlib.file_digest(src, "sha256").digest()
-        core.check(digest.digest() == expected, "На PS4 другое содержимое. Замена отменена: " + name)
+        core.verify_existing(f, path, name, meter.check_cancel)
     meter.begin(sum(p.stat().st_size for p, _ in files))
     for path, name in files:
         stage = "orb-" + uuid.uuid4().hex + ".part"
@@ -176,9 +169,9 @@ def run(ip, source, digest, repeat):
                 dst.write(chunk)
                 core.check(dst.tell() <= 400000000, "Слишком большой файл.")
         core.check(sha.hexdigest() == digest, "Файл изменился. Добавьте заново.")
-        meter("Подключение")
         try:
             if copy.suffix.lower() == ".zip":
+                meter("Подключение")
                 song(ip, copy, tmp, meter, repeat == "yes")
             else:
                 model(ip, copy, repeat == "yes", meter)

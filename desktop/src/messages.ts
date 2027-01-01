@@ -53,6 +53,7 @@ const labels: Record<string, string> = {
     "Name already in use on PS4. Rename the file.",
   "Сверка с PS4": "Checking against PS4",
   "Индекс изменился. Передача остановлена.": "Index changed. Transfer stopped.",
+  "Категория модели не совпадает с расширением.": "The model type doesn’t match its file extension.",
   Конвертация: "Converting",
   "Не удалось подтвердить ID карты.": "Couldn’t verify the map ID.",
   "Индекс изменился.": "Index changed.",
@@ -84,6 +85,7 @@ const labels: Record<string, string> = {
     "Missing songcore.prx. Check OrBeats → Mods → Installed.",
 };
 const prefixes = {
+  "Не удалось конвертировать модель: ": "Couldn’t convert model: ",
   "Передано, но история не сохранена: ": "Sent, but couldn’t save history: ",
   "На PS4 другое содержимое. Замена отменена: ":
     "Different content on PS4. Replacement cancelled: ",

@@ -197,16 +197,13 @@ def scan_models():
             candidates.setdefault(kind, []).append((p, name))
     return candidates
 
+def model_key(filename):
+    base, _, end = filename.rpartition('.')
+    if not filename.startswith('.') and '.' + end.lower() in (*CATEGORIES, '.bsm', '.info', '.png'):
+        return model_stem(base).casefold()
+
 def occupied(listing):
-    # The original, converted model and sidecar files share a single stem.
-    result = set()
-    for filename in listing:
-        if filename.startswith('.'):
-            continue
-        base, _, end = filename.rpartition('.')
-        if '.' + end.lower() in (*CATEGORIES, '.bsm', '.info', '.png'):
-            result.add(model_stem(base).casefold())
-    return result
+    return {key for name in listing if (key := model_key(name))}
 
 def plan_models(f, candidates):
     plan = {}
@@ -217,56 +214,115 @@ def plan_models(f, candidates):
             f.cwd(MODELS)
             categories = names(f)
     for kind, items in candidates.items():
-        taken = set()
+        listing = set()
+        queued = set()
         if kind in categories:
             f.cwd(MODELS + '/' + kind)
-            taken = occupied(names(f))
+            listing = names(f)
+        taken = occupied(listing)
         for path, name in items:
             key = Path(name).stem.casefold()
-            if key in taken:
+            related = {n for n in listing if model_key(n) == key}
+            repair = name in related and related <= {name, Path(name).stem + '.info'}
+            if key in queued or (key in taken and not repair):
                 print('Пропуск', kind + '/' + name, '— имя уже занято на PS4 или в очереди.')
                 continue
-            check(len(taken) < 500, 'Достигнут предел в 500 моделей для ' + kind)
+            queued.add(key)
+            check(repair or len(taken) < 500, 'Достигнут предел в 500 моделей для ' + kind)
             taken.add(key)
             plan.setdefault(kind, []).append((path, name))
             print('Добавить:', kind + '/' + name, f'({path.stat().st_size / 1e6:.2f} МБ)')
     return plan
 
-def publish_models(f, plan):
+def convert_model(tmp, path, name, *, move_snapshot=False):
+    transfer_event('Конвертация')
+    check(not path.is_symlink() and 0 < path.stat().st_size <= 400_000_000,
+          'Изменился исходный файл ' + name)
+    work = Path(tempfile.mkdtemp(dir=tmp))
+    source = work / 'input.bin'
+    if move_snapshot:
+        path.rename(source)
+    else:
+        shutil.copyfile(path, source)
+    (work / 'name.txt').write_text(name, encoding='utf-8')
+    try:
+        category = tool(work, '--model')
+    except RuntimeError as error:
+        raise RuntimeError('Не удалось конвертировать модель: ' + str(error)) from error
+    check(category == CATEGORIES[path.suffix.lower()], 'Категория модели не совпадает с расширением.')
+    stem = Path(name).stem
+    return [(source, name), (work / 'model.info', stem + '.info'), (work / 'model.bsm', stem + '.bsm')]
+
+def prepared_models(tmp, plan):
+    for kind, items in plan.items():
+        for path, name in items:
+            print('Конвертация:', name, flush=True)
+            try:
+                files = convert_model(tmp, path, name)
+            except RuntimeError as error:
+                print('Пропуск', name, '—', error)
+                continue
+            yield kind, files
+
+def verify_existing(f, path, name, check_cancel=None):
+    digest = hashlib.sha256()
+    def verify(chunk):
+        if check_cancel:
+            check_cancel()
+        digest.update(chunk)
+    f.retrbinary('RETR ' + name, verify, 65536)
+    with path.open('rb') as src:
+        expected = hashlib.file_digest(src, 'sha256').digest()
+    check(digest.digest() == expected, 'На PS4 другое содержимое. Замена отменена: ' + name)
+
+def publish_model(f, kind, files, repeat=False, meter=None):
     f.cwd(HOME)
     if 'models' not in names(f):
         f.mkd('models')
-    count = 0
-    for kind, items in plan.items():
-        f.cwd(MODELS)
-        if kind not in names(f):
-            f.mkd(kind)
-        f.cwd(kind)
-        for path, name in items:
-            check(not path.is_symlink() and 0 < path.stat().st_size <= 400_000_000,
-                  'Изменился исходный файл ' + name)
-            key = Path(name).stem.casefold()
-            listing = names(f)
-            if key in occupied(listing):
-                print('Имя уже занято, пропускаю:', name)
-                continue
+    f.cwd(MODELS)
+    if kind not in names(f):
+        f.mkd(kind)
+    f.cwd(kind)
+    listing = names(f)
+    key = Path(files[0][1]).stem.casefold()
+    def matching(entries):
+        return {n for n in entries if model_key(n) == key}
+    existing = matching(listing)
+    targets = {name for _, name in files}
+    check(existing <= targets, 'Имя занято на PS4. Переименуйте файл.')
+    check(existing or len(occupied(listing)) < 500, 'Достигнут предел в 500 моделей для ' + kind)
+    if existing == targets and not repeat:
+        return False
+    if existing:
+        transfer_event('Сверка с PS4')
+        for path, name in files:
+            if name in existing:
+                verify_existing(f, path, name, meter.check_cancel if meter else None)
+    pending = [(p, n) for p, n in files if existing == targets or n not in existing]
+    if meter:
+        meter.begin(sum(p.stat().st_size for p, _ in pending))
+    staged = []
+    try:
+        for path, name in pending:
             stage = 'orb-' + uuid.uuid4().hex + '.part'
             check(stage not in listing, 'Временное имя уже занято.')
+            staged.append((stage, name))
             staging_path(MODELS + '/' + kind + '/' + stage)
-            print('Передаю и проверяю', kind + '/' + name, flush=True)
+            put(f, path, stage)
+        current = names(f)
+        check(matching(current) == existing and (existing or len(occupied(current)) < 500),
+              'Папка на PS4 изменилась. Запусти заново.')
+        transfer_event('Публикация')
+        for stage, name in staged:
+            f.rename(stage, name)
+    except Exception:
+        for stage, _ in staged:
             try:
-                put(f, path, stage)
-                current = occupied(names(f))
-                check(key not in current and len(current) < 500,
-                      'Папка на PS4 изменилась. Запусти заново.')
-                transfer_event('Публикация')
-                f.rename(stage, name)
-            except Exception:
-                print('Проверь временный файл:', MODELS + '/' + kind + '/' + stage)
-                raise
-            print('Готово:', name, flush=True)
-            count += 1
-    print('Передано моделей:', count)
+                f.delete(stage)
+            except ftplib.all_errors:
+                pass
+        raise
+    return True
 
 def read_songs(f):
     f.cwd(HOME + '/mods')
@@ -328,12 +384,11 @@ def main():
                 if folder:
                     shutil.copytree(folder, out / 'songs')
                     print('Собран индекс для пустой библиотеки. Не заменяй им текущий.')
-            for kind, items in plan.items():
+            for kind, files in prepared_models(tmp, plan):
                 dest = out / 'models' / kind
-                dest.mkdir(parents=True)
-                for path, name in items:
+                dest.mkdir(parents=True, exist_ok=True)
+                for path, name in files:
                     shutil.copyfile(path, dest / name)
-            if plan: print('Модели скопированы без конвертации.')
             print('Пробная сборка на ПК:', out)
             return
         try:
@@ -347,7 +402,8 @@ def main():
                 remote, old, mask = read_songs(f)
             plan = plan_models(f, candidates) if candidates else {}
         folder = convert(tmp, archives, old, mask, remote) if archives else None
-        if not folder and not plan:
+        models = list(prepared_models(tmp, plan))
+        if not folder and not models:
             print('Новых файлов нет. Консоль не изменена.')
             return
         if folder:
@@ -363,12 +419,12 @@ def main():
                     f.mkd('songs')
                 f.cwd(SONGS)
                 publish(f, folder, remote, old)
-            if plan:
-                publish_models(f, plan)
+            for kind, files in models:
+                if publish_model(f, kind, files):
+                    print('Готово:', files[0][1])
         print('Готово. Можно выключить FTP.')
-        if plan:
-            print('OrBeats → Models → категория → Installed → модель → Convert for the PS4.')
-            print('Затем Beat Saber → Mods → Custom Models.')
+        if models:
+            print('Модели выбирай в Beat Saber → Mods → Custom Models.')
         if folder:
             print('Карты ищи в Beat Saber → Solo.')
 

@@ -2,11 +2,43 @@
 // Local ZIP entry point for OrBeats v0.24.0, 2026-12-30. No network operations.
 #include "library.h"
 #include "map_mods.h"
+#include "model.h"
 #include <fstream>
 #include <iostream>
 using namespace orb;
+
+static void saveModelFile(const char* path, const Bytes& data) {
+    std::ofstream out(path, std::ios::binary);
+    out.exceptions(std::ios::badbit | std::ios::failbit);
+    out.write(data.data(), data.size());
+    out.close();
+}
+
+static void importModel() {
+    std::ifstream title("name.txt", std::ios::binary);
+    std::string name;
+    if (!std::getline(title, name) || !isModel(name)) throw Refuse("invalid model name");
+    std::ifstream stream("input.bin", std::ios::binary | std::ios::ate);
+    auto len = stream.tellg();
+    if (!stream || len <= 0 || len > 400000000) throw Refuse("missing, empty or oversized model");
+    Bytes input(size_t(len), 0);
+    stream.seekg(0);
+    if (!stream.read(input.data(), len)) throw Refuse("model read failed");
+    auto model = convertModel(name, input);
+    auto facts = Object{{"id", ""}, {"name", model.name.empty() ? name.substr(0, name.rfind('.')) : model.name},
+                        {"author", model.author}, {"missing", Array(model.missing.begin(), model.missing.end())}};
+    saveModelFile("model.info", writeJson(facts));
+    saveModelFile("model.bsm", model.data);
+    const char* categories[] = {"sabers", "stages", "characters", "notes"};
+    std::cout << categories[model.kind] << "\n";
+}
+
 int main(int argc,char**argv) {
  try {
+    if (argc == 2 && std::string(argv[1]) == "--model") {
+        importModel();
+        return 0;
+    }
     auto prior=loadLibrary();
     if (argc==1) {
         for (const auto& e:prior) std::cout<<e.id<<"\n";

@@ -57,7 +57,7 @@ export const ru = {
     "3. В «Каталоге» нажмите «Скачать в очередь» и «К передаче». Можно также добавить свои ZIP-карты (до 100 МБ) и модели (до 400 МБ). Нажмите «Отправить на PS4».",
   supported: "Поддерживаются",
   after:
-    "Прогресс включает обратную проверку. Карты появятся в Solo. Для моделей в OrBeats выберите Models → Installed → Convert for the PS4.",
+    "BeatPort сам конвертирует модели и проверяет передачу. Карты появятся в Solo. Модели выбирайте в Beat Saber → Mods → Custom Models.",
   notFound: "Консоль не найдена. Проверьте FTP или введите IP вручную.",
   retryScan: "Повторить поиск",
   repeatHint:
@@ -160,7 +160,7 @@ export const en: typeof ru = {
     "3. In Catalog, select “Download & queue”, then “Go to transfer”. You can also add your own map ZIPs (up to 100 MB) and models (up to 400 MB). Select “Send to PS4”.",
   supported: "Supported formats",
   after:
-    "Progress includes verification. Find maps in Solo. For models, open OrBeats and select Models → category → Installed → model → Convert for the PS4.",
+    "BeatPort converts models automatically and verifies transfers. Find maps in Solo and select models in Beat Saber → Mods → Custom Models.",
   notFound: "No console found. Check FTP or enter the IP address manually.",
   retryScan: "Search again",
   repeatHint:

@@ -28,6 +28,12 @@ class ReplaceFS(AbstractedFS):
 
 class LocalOnly(FTPHandler):
     abstracted_fs = ReplaceFS
+    corrupt_info = False
+
+    def on_file_received(self, file):
+        path = Path(file)
+        if self.corrupt_info and path.suffix == ".part" and path.read_bytes().startswith(b'{"author"'):
+            path.write_bytes(b"damaged")
 
     def on_connect(self):
         if self.remote_ip != ip:
@@ -59,11 +65,28 @@ with tempfile.TemporaryDirectory() as tmp:
     LocalOnly.authorizer = auth
     with FTPServer((ip, 2121), LocalOnly) as server:
         threading.Thread(target=server.serve_forever, daemon=True).start()
-        path = base / "Модель с пробелами.saber"
-        path.write_bytes(b"test" * 10000)
+        path = base / "Модель с пробелами.json"
+        path.write_bytes(b'{"Modules":[{"ModuleId":"reezonate.simple-trail","Config":{}}]}')
+        LocalOnly.corrupt_info = True
+        assert "Проверка передачи" in send(path, "error")["error"]
+        assert not list((home / "models/sabers").iterdir())
+        LocalOnly.corrupt_info = False
         send(path)
         remote = home / "models/sabers" / path.name
         assert remote.read_bytes() == path.read_bytes()
+        bsm = remote.with_suffix(".bsm")
+        info = remote.with_suffix(".info")
+        assert bsm.read_bytes().startswith(b"BSM2")
+        assert json.loads(info.read_bytes())["name"] == path.stem
+        converted = bsm.read_bytes()
+        bsm.unlink()
+        info.unlink()
+        send(path)
+        assert bsm.read_bytes() == converted and info.exists()
+        bsm.write_bytes(b"other")
+        assert "другое содержимое" in send(path, "error", True)["error"]
+        assert bsm.read_bytes() == b"other"
+        bsm.write_bytes(converted)
         send(path, "duplicate")
         send(path, repeat=True)
         remote.write_bytes(b"changed")
@@ -77,7 +100,9 @@ with tempfile.TemporaryDirectory() as tmp:
         for ext in ["whacker", "reesaber", "json", "plat", "avatar", "vrm", "bloq", "cyoob"]:
             path = base / f"model-{ext}.{ext}"
             path.write_bytes(b'{"Modules":[{}]}')
-            send(path)
+            send(path, "error")
+            assert not list(home.rglob(path.stem + ".*"))
+        assert not list(home.rglob("*.part"))
         if len(sys.argv) > 2:
             path = Path(sys.argv[2]).resolve()
             send(path)

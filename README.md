@@ -11,7 +11,7 @@ BeatPort prepares maps on your PC, transfers files over GoldHEN FTP and reads th
 
 ## Download
 
-Choose an asset from [GitHub Releases](https://github.com/GRuMPYprogroman/BeatPort/releases/latest). Each package includes the native map converter and a self-contained Python worker. No WSL, system Python, Node.js or Rust setup is needed.
+Choose an asset from [GitHub Releases](https://github.com/GRuMPYprogroman/BeatPort/releases/latest). Each package includes the native map and model converter and a self-contained Python worker. No WSL, system Python, Node.js or Rust setup is needed.
 
 | Platform | Install | Run without installation |
 | --- | --- | --- |
@@ -30,7 +30,7 @@ Windows builds have no publisher signature. macOS builds have no Developer ID si
 4. In **Transfer**, click **Find PS4** or enter the console’s private IPv4 address without a port. Check it against **Settings → Network → View Connection Status** on the PS4. A green dot means the FTP server responded. The number beside it is the response time.
 5. Drop files into the window, click **Choose files** or [add items from the catalog](#catalog-and-history). Review the queue and click **Send to PS4**. Wait for **Sent and verified**, then turn off FTP.
 
-**Maps** appear in **Beat Saber → Solo** under custom songs. For **models**, open **OrBeats → Models → category → Installed → model → Convert for the PS4**. Repeat for each model, close OrBeats and select it in **Beat Saber → Mods → Custom Models**.
+**Maps** appear in **Beat Saber → Solo** under custom songs. BeatPort converts **models** on your computer and verifies the original, metadata and converted file over FTP. Choose them directly in **Beat Saber → Mods → Custom Models**.
 
 ## Requirements
 
@@ -64,7 +64,7 @@ Choose a category, search or filter the results, then click **Download & queue**
 
 - **BeatSaver** supplies map ZIPs. **BeatMods** supplies sabers, notes, platforms and avatars. **BeatLeader** supplies ReeSabers presets.
 - **VRoid Hub** opens in a separate window. Choose a downloadable model, sign in if required and accept the creator’s terms. BeatPort saves the VRM in `characters` and queues it.
-- **New** filters the current page for maps and ReeSabers. **On PC** and **Installed** search saved entries in the selected category. **Installed** means the file hash appears in successful transfers to the selected IP. BeatPort cannot detect later deletions or confirm model conversion.
+- **New** filters the current page for maps and ReeSabers. **On PC** and **Installed** search saved entries in the selected category. **Installed** means the file hash appears in successful transfers to the selected IP. BeatPort cannot detect later deletions or confirm conversion for older transfers.
 - **History** supports searches by file name and IP. **Add to queue** reads the original file again. If prompted to resend, BeatPort checks existing content before replacing it. Different content stops the repeat transfer. Maps already indexed stay listed once.
 
 ## Supported files
@@ -80,7 +80,7 @@ Choose a category, search or filter the results, then click **Download & queue**
 
 Keep **one map per ZIP** with `Info.dat`, difficulty files, cover art and Ogg Vorbis audio. One enclosing folder is supported. MP3, playlists and multi-map packs are unsupported. Linked platforms are skipped.
 
-Extract models from ordinary ZIP archives. Leave `.whacker`, `.cyoob` and `.reesaber` files intact. JSON presets need a non-empty `Modules` array. The importer shortens model names to 60 UTF-8 bytes before the extension and allows up to 500 names per category. Final compatibility depends on conversion on the PS4.
+Extract models from ordinary ZIP archives. Leave `.whacker`, `.cyoob` and `.reesaber` files intact. JSON presets need a non-empty `Modules` array. The importer shortens model names to 60 UTF-8 bytes before the extension and allows up to 500 names per category. Conversion can omit unsupported effects or animations. If a model cannot be converted, BeatPort reports an error before uploading it. To finish an older transfer, queue the same original in the desktop app. BeatPort checks the existing files and adds the missing ones.
 
 ## Troubleshooting and recovery
 
